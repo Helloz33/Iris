@@ -24,6 +24,8 @@ from Schedule import (
     sounds_like_add,
 )
 from ToolSchemas import FUNCTIONS
+from Tools.opener import parse_open_request
+from Tools.weather import parse_weather_request
 
 PERSONA_ON_WRITES = True   # one extra short model call so write results sound in character
 
@@ -320,4 +322,42 @@ def phrase(result: str) -> str:
 
 def quick_reply(user_text: str) -> str | None:
     """The direct-path reply for this request, or None if the model should handle it."""
-    return _quick_timer(user_text) or _quick_schedule(user_text)
+    return _quick_timer(user_text) or _quick_schedule(user_text) or _quick_open(user_text) or _quick_weather(user_text)
+
+
+def _quick_weather(user_text: str) -> str | None:
+    """'what's the temperature in Baden PA right now?' -> the weather service, not a web search."""
+    try:
+        parsed = parse_weather_request(user_text)
+    except Exception:
+        return None
+    if not parsed:
+        return None
+    if not parsed["place"] and not Config.HOME_PLACE:
+        return 'Which town? Say it with the state, like "the weather in Baden, Pennsylvania".'
+    result = str(FUNCTIONS["get_weather"](place=parsed["place"], when=parsed["when"]))
+    if result.startswith("Error: "):
+        return result.removeprefix("Error: ").split(" Tell the user")[0].split(" Ask for")[0]
+    return result
+
+
+def _quick_open(user_text: str) -> str | None:
+    """'open Spotify', 'pull up my school portal', 'save https://... as school portal' -> handled
+    directly. Only when the thing really is an installed app, a saved link or a web address."""
+    try:
+        parsed = parse_open_request(user_text)
+    except Exception:
+        return None
+    if not parsed:
+        return None
+    if parsed["action"] == "open":
+        result = str(FUNCTIONS["open_item"](what=parsed["what"]))
+    elif parsed["action"] == "save":
+        result = str(FUNCTIONS["save_link"](name=parsed["name"], url=parsed["url"]))
+    elif parsed["action"] == "remove":
+        result = str(FUNCTIONS["save_link"](name=parsed["name"], url=""))
+    else:
+        return str(FUNCTIONS["list_links"]())
+    if result.startswith("Error: "):
+        return result.removeprefix("Error: ")
+    return Strings.with_address(result.rstrip("."))

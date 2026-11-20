@@ -132,6 +132,24 @@ def plain_error(name: str, exc: Exception) -> str:
     return f"Error: {name.replace('_', ' ')} did not work ({reason}). Tell the user plainly."
 
 
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
+
+
+def tidy_reply(text: str) -> str:
+    """Replies are spoken: remove markdown the model slipped in (**bold**, ### headings, bullets, emoji)."""
+    if not isinstance(text, str) or not re.search(r"[*#`_]|^\s*[-•]\s", text, re.M) and not _EMOJI.search(text):
+        return text
+    if "```" in text:
+        return text                                   # real code: leave it exactly as written
+    text = _EMOJI.sub("", text)
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.M)             # ### Heading
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", text)                       # **bold**
+    text = re.sub(r"(?<![\w*])\*(?!\s)([^*\n]+?)\*(?![\w*])", r"\1", text)  # *italic*
+    text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.M)                  # bullets
+    text = re.sub(r"`([^`\n]+)`", r"\1", text)
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
 def run_turn(user_text: str) -> str:
     """Run one request: build memory context, run the tool loop, remember it."""
 
@@ -159,7 +177,7 @@ def run_turn(user_text: str) -> str:
         },
     ]
 
-    reply = _run_loop(messages, user_text)
+    reply = tidy_reply(_run_loop(messages, user_text))
     Memory.history.add_turn(user_text, reply)
     return reply
 

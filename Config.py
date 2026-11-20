@@ -15,6 +15,7 @@ USER_ADDRESS = "sir"          # how the assistant addresses you; "" to never add
 # System Voice > Manage Voices). If none is installed, the system's default voice is used.
 VOICES_MAC = ["Serena (Premium)", "Serena (Enhanced)", "Serena", "Kate (Enhanced)", "Kate", "Samantha (Enhanced)", "Samantha"]
 VOICES_WINDOWS = ["Microsoft Hazel Desktop", "Microsoft Zira Desktop"]
+HOME_PLACE = ""               # your town for "what's the weather?", e.g. "Baden, PA". "" = always ask which place
 AUTO_LISTEN_ON_START = True   # greet when the window opens, then go straight to listening
 
 # The model: change it here, or without editing code with IRIS_MODEL=qwen3:8b in .env

@@ -21,6 +21,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 
 import Agent
+import Diagnostics
 import Memory
 import Config
 from Personality import AUTO_LISTEN_ON_START, greeting
@@ -30,8 +31,13 @@ from Schedule import timers, week_view
 from Tools import SANDBOX, listen, notes_view, reminders, set_confirm_handler, speak
 from Tools import system
 
+try:
+    import psutil                  # optional: CPU and memory bars in the UI
+except ImportError:
+    psutil = None
+
 PORT = 8765
-ITERATION = "V0.8.1"
+ITERATION = "V0.8.2"
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -51,8 +57,10 @@ CATEGORY = {
     "list_schedule": "RUN", "add_event": "RUN", "place_event": "RUN", "clear_day": "RUN", "add_note": "RUN", "set_timer": "RUN", "cancel_timer": "RUN", "list_timers": "RUN", "list_notes": "RUN", "complete_note": "RUN", "clear_notes": "RUN", "update_event": "RUN",
     "delete_event": "RUN", "set_goal": "RUN", "set_day_off": "RUN", "adjust_homework": "RUN", "plan_week": "RUN",
     "add_task": "RUN", "list_tasks": "RUN", "update_task": "RUN", "log_task_progress": "RUN", "delete_task": "RUN",
+    "open_item": "RUN", "save_link": "RUN", "list_links": "RUN", "get_weather": "WEB",
 }
 TASK_CHECK_MINUTES = 10     # how often task plans are brought up to date (missed sessions are re-planned)
+PULSE_SECONDS = 2           # how often the UI gets running timers and CPU/memory use
 
 
 def classify(result) -> str:
@@ -98,6 +106,14 @@ def describe(name: str, kwargs: dict, result) -> str:
         return str(kwargs.get("title") or kwargs.get("task", ""))
     if name == "list_tasks":
         return "tasks"
+    if name == "get_weather":
+        return (str(kwargs.get("place", "")) or "home") + (" (tomorrow)" if "tomorrow" in str(kwargs.get("when", "")) else "")
+    if name == "open_item":
+        return str(kwargs.get("what", ""))
+    if name == "save_link":
+        return str(kwargs.get("name", ""))
+    if name == "list_links":
+        return "saved links"
     if name in ("cancel_timer", "list_timers"):
         return str(kwargs.get("timer", "")) or "timers"
     if name == "complete_note":
@@ -285,6 +301,39 @@ def schedule_view(start: str = "") -> dict:
     return view
 
 
+def pulse() -> dict:
+    event = {"type": "pulse", "timers": timers.timers_view(), "cpu": None, "mem": None}
+    if psutil is not None:
+        event["cpu"] = psutil.cpu_percent(interval=None)
+        event["mem"] = psutil.virtual_memory().percent
+    return event
+
+
+_diag_running = threading.Lock()
+
+
+def run_diagnostics() -> None:
+    """The DIAGNOSTICS button: run the setup checks in the background, sending each line as it finishes."""
+    if not _diag_running.acquire(blocking=False):
+        return                              # already running: the lines are on their way
+
+    def work():
+        try:
+            hub.emit({"type": "diag", "phase": "start", "names": Diagnostics.CHECK_NAMES})
+            results = Diagnostics.run(on_result=lambda r: hub.emit({"type": "diag", "phase": "result", "result": r}),
+                                      mic_busy=hub.state == "listening")
+            worst = "fail" if any(r["status"] == "fail" for r in results) else \
+                    "warn" if any(r["status"] == "warn" for r in results) else "ok"
+            hub.emit({"type": "diag", "phase": "done", "worst": worst,
+                      "report": Diagnostics.report(results, ITERATION)})
+            hub.add_log("diagnostics", "RUN", f"{sum(r['status'] == 'ok' for r in results)} of {len(results)} ok",
+                        "ok" if worst == "ok" else "error" if worst == "fail" else "warning")
+        finally:
+            _diag_running.release()
+
+    threading.Thread(target=work, daemon=True, name="diagnostics").start()
+
+
 def confirm(action: str, path: str, detail: str) -> bool:
     """Called from the agent thread. Blocks until the UI answers (or times out)."""
     req_id = uuid.uuid4().hex[:8]
@@ -388,8 +437,19 @@ class Session:
                 print(f"[tasks] {exc}")
             time.sleep(TASK_CHECK_MINUTES * 60)
 
+    def watch_pulse(self) -> None:
+        """Every few seconds: running timers, plus CPU and memory use when psutil is installed."""
+        while True:
+            time.sleep(PULSE_SECONDS)
+            if not hub.clients:
+                continue
+            try:
+                hub.emit(pulse())
+            except Exception as exc:
+                print(f"[pulse] {exc}")
+
     def say(self, text: str) -> None:
-        """Typed fallback (open the UI with #dev) for testing without a mic."""
+        """Typed input: the box under the eye sends what you type here, as if you had said it."""
         text = text.strip()
         if not text:
             return
@@ -528,6 +588,7 @@ async def lifespan(app: FastAPI):
                      daemon=True).start()
     threading.Thread(target=session.watch_session, daemon=True, name="session-watch").start()
     threading.Thread(target=session.watch_tasks, daemon=True, name="task-watch").start()
+    threading.Thread(target=session.watch_pulse, daemon=True, name="pulse").start()
     yield
     session.save_memory("app closed", wait=True)
 
@@ -577,6 +638,8 @@ def handle(msg: dict) -> None:
         if Memory.forget(mid):
             hub.add_log("forget", "MEMORY", mid, "deleted")
         hub.emit(memory_list())
+    elif kind == "diagnostics":
+        run_diagnostics()
     elif kind == "quit":
         session.stop()
 
@@ -597,6 +660,7 @@ async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     hub.clients.add(ws)
     await ws.send_json(hub.snapshot())
+    await ws.send_json(pulse())
     # First window of this run: greet, then go straight to listening.
     if AUTO_LISTEN_ON_START and not session.greeted:
         session.greeted = True

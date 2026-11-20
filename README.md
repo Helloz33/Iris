@@ -1,4 +1,4 @@
-# Iris V0.8.1 (formerly Jarvis)
+# Iris V0.8.2 (formerly Jarvis)
 
 A local, voice-first assistant built around Ollama, with a holographic control-center UI, a personality, long-term memory, a clock, a schedule you can talk to (with spoken reminders and a Reminders tab for "don't forget" notes), a "Iris wake up" wake word, tasks with deadlines that plan themselves, filesystem tools, a controlled Python runner, Tavily web search, and a permanent log book.
 
@@ -16,10 +16,12 @@ Iris/                      <- the folder can keep its old name; the assistant is
 ├── Personality.py           <- the persona, example lines and system prompt
 ├── Strings.py               <- lines Iris says that do not come from the model (reminders, timers)
 ├── paths.py                 <- where code and personal data live (kept apart)
+├── Diagnostics.py           <- the DIAGNOSTICS button: checks Ollama, model, microphone, voice, data
 ├── Llm.py                   <- the one place that calls Ollama chat (thinking switched off for speed)
 ├── requirements.txt         <- the Python packages the app needs
 ├── requirements-dev.txt     <- extra packages for the tests
 ├── .env                     <- your TAVILY_API_KEY (never committed)
+├── .env.example             <- the template you copy to .env
 ├── Memory/
 │   ├── __init__.py          <- memory facade: remember, recall, forget, context, end_session
 │   ├── store.py             <- reads/writes memory_data/ (profile + memories)
@@ -48,7 +50,9 @@ Iris/                      <- the folder can keep its old name; the assistant is
 │   ├── clock.py             <- current date/time, and times in other time zones
 │   ├── reminders.py         <- the background thread that announces reminders
 │   ├── system.py            <- everything that differs per operating system (voice, notifications, app check)
+│   ├── opener.py            <- open an app or a website, saved link nicknames
 │   ├── python_runner.py
+│   ├── weather.py           <- live weather from Open-Meteo (no key needed)
 │   ├── web_search.py        <- Tavily search, with one quiet retry on a connection hiccup
 │   ├── speech_to_text.py
 │   └── text_to_speech.py
@@ -67,6 +71,11 @@ Run it from inside the project folder so the packages import correctly.
 
 Everything from V0.5 (memory, personality, clock, search), plus:
 
+- **A hologram eye.** The centre of the window is the iris of an eye with rings orbiting it. It shows what Iris is doing: cyan on standby, green listening, violet thinking, gold speaking, red when she is waiting for your yes or no. Around it: today's schedule, open tasks, running timers, and CPU and memory use.
+- **Live weather.** "What's the temperature in Baden, PA right now?", "is it going to rain tomorrow?". The answer comes from a weather service (Open-Meteo, free, no key) in about a second, not from a web search. Set `HOME_PLACE = "Baden, PA"` in `Config.py` and "what's the weather?" works without naming the town. Fahrenheit in the US, Celsius elsewhere.
+- **Type instead of speaking.** The box under the eye sends what you type as if you had said it.
+- **Open apps and websites.** "Open Spotify", "launch VS Code", "open youtube.com". Give a website a nickname once, by typing `save https://canvas.myschool.edu as school portal`, and from then on "open my school portal" works by voice. Nicknames are kept in `Schedule_data/links.json`. Opening a website only shows it in your browser; Iris does not read the page.
+- **Diagnostics.** The DIAGNOSTICS button checks that this computer is set up: Ollama, the model (and how fast it answers), memory search, the microphone, the voice, the internet, the web search key, your data files and disk space. Each line is green, amber or red with what to do about it, and COPY REPORT gives you text for a bug report. `python Diagnostics.py` runs the same checks in the Terminal.
 - **Tasks with deadlines.** "I have a history essay due Friday, it'll take about 4 hours" or "I have a big chem test on Monday" (Iris asks how much time it needs). The work is split into sessions across your free time before the due date, shown in violet on the SCHEDULE tab with a TASKS list underneath (due date, priority, progress, time left and planned). See "Tasks with deadlines" below.
 - **A wake word.** Run `Wake.py` and say "Iris wake up". It opens the app, which greets you and goes straight to listening, with a sphere that expands into the dashboard.
 - **A schedule you can talk to.** Add, rename, move and delete events by voice ("add a physics session from 3 to 4 PM", "rename the 6 to 7 session to calculus"). The SCHEDULE tab shows the week (Sunday to Saturday) as a calendar with the hours down the left side.
@@ -102,7 +111,7 @@ Earlier versions:
 - Internet (speech recognition uses Google Web Speech, web search uses Tavily)
 - A working microphone and speakers
 
-Python packages (all in `requirements.txt`): ollama, tavily-python, python-dotenv, SpeechRecognition, pyaudio, pyttsx3, fastapi, uvicorn[standard], pywebview, numpy, faster-whisper.
+Python packages (all in `requirements.txt`): ollama, tavily-python, python-dotenv, SpeechRecognition, pyaudio, pyttsx3, fastapi, uvicorn[standard], pywebview, numpy, psutil, faster-whisper. (`psutil` is optional: without it the CPU and memory bars stay hidden.)
 
 ## Setup (from scratch)
 
@@ -124,7 +133,7 @@ Python packages (all in `requirements.txt`): ollama, tavily-python, python-doten
    ```bash
    python -m pip install -r requirements.txt
    ```
-5. Create your `.env` from the template and put your real key in it:
+5. Create your `.env` from the template. The Tavily key is optional: without it everything works except web search.
    ```bash
    cp .env.example .env
    open -e .env
@@ -221,12 +230,12 @@ Reminders come 15 minutes ahead. Events with `"remind": false` (e.g. school) nev
 
 ## Using Iris
 
-- Click the core to start listening. Say "bye" (or press STOP) to end.
+- Click the eye to start listening. Say "bye" (or press STOP) to end. Or type in the box under the eye.
 - Approve or deny any edit, delete, forget or permanent-memory popup with YES or NO. Esc counts as NO.
 - Open the LOG BOOK to see everything Iris has done. Filter by FILES, RUN, WEB, MEMORY or VOICE.
 - Open the MEMORY tab to read your profile and memories, and delete any (click the X twice).
-- No microphone? Open http://127.0.0.1:8765/#dev for a text box.
-- STOP (or tapping the core) puts Iris in STANDBY; the conversation is saved to memory after 90 seconds there.
+- Something not working? Press DIAGNOSTICS.
+- STOP (or tapping the eye) puts Iris in STANDBY; the conversation is saved to memory after 90 seconds there.
 
 **First thing to do:** tell Iris about yourself, e.g. "Remember that I live in Baden, Pennsylvania." Then check the MEMORY tab. If something doesn't save, type facts into `memory_data/profile.md` by hand, one per line starting with `- `.
 
@@ -244,6 +253,9 @@ Reminders come 15 minutes ahead. Events with `"remind": false` (e.g. school) nev
 
 ## Troubleshooting
 
+Start with the DIAGNOSTICS button (or `python Diagnostics.py`): it finds most of the problems below and says how to fix them.
+
+- **"There is no app or saved link called ...":** say the app's name as it appears in the Applications folder, or save the website first: `save https://example.com as <nickname>`.
 - **"model not installed":** `ollama pull qwen3.5:9b` (or set `IRIS_MODEL` in `.env`).
 - **ModuleNotFoundError: No module named 'Tools.schedule'** (or notes/timers): an old file is still importing them. Make sure you replaced every file from V0.8.1 and deleted `Tools/schedule.py`, `Tools/notes.py` and `Tools/timers.py`.
 - **The voice is not the one you expected:** Iris uses the first voice in `Config.VOICES_MAC` that is installed. Download Serena (Premium) in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or put a voice you have first in the list.
@@ -283,6 +295,18 @@ New in V0.5:
 - `Server.py`: TASK_CHECK_MINUTES (10)
 - `paths.py` / `IRIS_DATA_DIR` in `.env`: move your personal data to another folder
 - `Llm.py`: THINK (True lets reasoning models think before answering)
+
+## What's new in V0.8.2
+
+- **New look:** the hologram eye replaces the ring orb and follows the app's real state. Cut-corner panels everywhere. The Control Center now shows TODAY, TASKS, TIMERS (live countdown) and CPU/MEM bars. The eye's movement inside a state is animated; it does not follow the microphone's volume yet.
+- **A typed box** under the eye (it replaces the hidden `#dev` box).
+- **Open apps and websites**, with saved link nicknames (`Tools/opener.py`). Handled directly, without the model, when the thing is an installed app, a saved link or a web address. Only `http(s)` addresses are opened, an app name can never be a path, and an address that came out of web/file/script content is only opened after you say yes.
+- **Diagnostics** (`Diagnostics.py` and the DIAGNOSTICS button). This checks the setup on your computer; the tests in `tests/` check the code and are run before a release.
+- **Live weather** (`Tools/weather.py`, tool `get_weather`): weather questions used to go to web search, which returned web pages about the town and a very slow, rambling answer. They are now answered directly from Open-Meteo.
+- **Replies lose stray markdown** (`**bold**`, `###`, bullets, emoji) before they are shown and spoken.
+- **`.env.example`** is now really in the project (the setup steps always referred to it).
+- New package: `psutil` (optional). New tests: `tests/test_opener.py`, `tests/test_diagnostics.py`, `tests/test_weather.py`.
+- Windows and Linux: opening apps is written but untested there, like the rest of the platform layer.
 
 ## What's new in V0.8.1
 

@@ -10,5 +10,6 @@ fastapi
 uvicorn[standard]
 pywebview
 numpy
+psutil
 # Only for the wake word script (Wake.py): a small local speech model
 faster-whisper

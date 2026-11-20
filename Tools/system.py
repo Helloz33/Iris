@@ -4,6 +4,7 @@ The rest of the app calls these functions and never checks the operating system 
 
     speak(text, voice, on_start)   say it out loud (interruptible: on_start gets the process)
     notify(text)                   a silent desktop notification
+    open_app(name) / open_url(url) open an app, or a web address in the normal browser
     app_running(script)            is "App.py" running right now?
 
 macOS is the tested path. The Windows and Linux versions are written from the platform docs and
@@ -103,6 +104,58 @@ def notify(text: str, title: str = "Iris") -> None:
             _run(["notify-send", title, text], timeout=10)
     except Exception:
         pass
+
+
+# --- opening apps and links --------------------------------------------------------------
+_APP_FOLDERS = ["/Applications", "/Applications/Utilities", "/System/Applications",
+                "/System/Applications/Utilities", "/System/Library/CoreServices/Applications", "~/Applications"]
+_apps: list[str] | None = None
+
+
+def installed_apps(refresh: bool = False) -> list[str]:
+    """Names of the installed apps (macOS only; [] elsewhere)."""
+    global _apps
+    if not IS_MAC:
+        return []
+    if _apps is None or refresh:
+        names = set()
+        for folder in _APP_FOLDERS:
+            try:
+                for entry in os.scandir(os.path.expanduser(folder)):
+                    if entry.name.endswith(".app"):
+                        names.add(entry.name[:-4])
+            except OSError:
+                continue
+        _apps = sorted(names) + (["Finder"] if "Finder" not in names else [])
+    return _apps
+
+
+def open_app(name: str) -> bool:
+    """Open (or switch to) an app by its name. The name is never a path and never an option."""
+    name = (name or "").strip()
+    if not name or name.startswith("-") or any(ch in name for ch in "/\\:\"'`$;|&<>"):
+        return False
+    if IS_MAC:
+        proc = _run(["open", "-a", name], timeout=15)
+    elif IS_WIN:
+        proc = _run(_PS + ["Start-Process -FilePath $env:IRIS_APP"], {"IRIS_APP": name}, timeout=15)
+    else:
+        from shutil import which
+        exe = which(name) or which(name.lower().replace(" ", "-"))
+        proc = _run([exe], wait=False) if exe else None
+        return proc is not None
+    return proc is not None and proc.returncode == 0
+
+
+def open_url(url: str) -> bool:
+    """Show a web address in the user's normal browser. Only http(s) addresses are opened."""
+    if not str(url).lower().startswith(("http://", "https://")):
+        return False
+    try:
+        import webbrowser
+        return bool(webbrowser.open(url))
+    except Exception:
+        return False
 
 
 # --- is the app running? -----------------------------------------------------------------

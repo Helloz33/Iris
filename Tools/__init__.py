@@ -2,6 +2,8 @@ from .python_runner import run_python
 
 from .web_search import web_search
 
+from .weather import get_weather
+
 from .clock import get_time, now_line
 
 from . import reminders
@@ -31,6 +33,8 @@ from .schedule_tools import (
     set_timer,
     update_event,
 )
+
+from .opener import list_links, open_item, save_link
 
 from .speech_to_text import listen
 
@@ -67,6 +71,7 @@ __all__ = [
     "delete_file",
     "run_python",
     "web_search",
+    "get_weather",
     "get_time",
     "now_line",
     "list_schedule",
@@ -93,6 +98,9 @@ __all__ = [
     "clear_day",
     "place_event",
     "plan_week",
+    "open_item",
+    "save_link",
+    "list_links",
     "listen",
     "speak",
     "set_confirm_handler",

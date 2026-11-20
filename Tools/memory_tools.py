@@ -29,6 +29,11 @@ def mark_untrusted() -> None:
     _untrusted_this_turn = True
 
 
+def untrusted_now() -> bool:
+    """Has this turn read web, file or script content?"""
+    return _untrusted_this_turn
+
+
 def remember(fact: str, permanent: bool = False) -> str:
     fact = " ".join(str(fact).split())
     if not fact:

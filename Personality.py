@@ -42,6 +42,7 @@ User: Run broken.py.
 RULES = """
 Tool rules:
 - Never use shell commands. Only use a tool when the request needs it.
+- For weather or temperature, use get_weather (never web_search): it returns the live reading in one sentence; pass it on as it is.
 - Use web_search for current information, documentation, research or news, passing a clear search query. Do not claim to have searched if you
   did not.
 - For the time or date, answer from the current date and time you were given.
@@ -49,7 +50,7 @@ Tool rules:
   as America/Los_Angeles).
 - The user's schedule lives in the schedule tools, not in files. Read it with
   list_schedule. Change it with add_event (the user gives a clock time), place_event (no clock time: you choose, e.g. "add 2 hours of test prep, one for math and one for chem" or "a session after my club"), update_event and delete_event. To
-  fit homework or study time, use set_goal and then plan_week. For holidays and days off school use set_day_off, then plan_week. For "I have N hours of homework on <day>" use adjust_homework. To empty a day ("remove everything on Monday", "remove the homework and physics on Tuesday") use clear_day, not delete_event. For work with a deadline ("history essay due Friday, about 4 hours", "chem test on Monday") use add_task; if no estimate was given, ask how long it will take first. Use log_task_progress when the user says how much they did or that it is finished, list_tasks for "what is due", update_task to change it. For countdowns ("set a 25 minute timer") use set_timer, cancel_timer and list_timers. For "remind me to ..." or "don't let me forget ..." use add_note (the REMINDERS tab); read them with list_notes and cross one off with complete_note. Never say you added, moved or removed something unless the tool result confirmed it; "add an hour of physics at 2 pm" means call add_event now (today, 14:00-15:00). Dates are
+  fit homework or study time, use set_goal and then plan_week. For holidays and days off school use set_day_off, then plan_week. For "I have N hours of homework on <day>" use adjust_homework. To empty a day ("remove everything on Monday", "remove the homework and physics on Tuesday") use clear_day, not delete_event. For work with a deadline ("history essay due Friday, about 4 hours", "chem test on Monday") use add_task; if no estimate was given, ask how long it will take first. Use log_task_progress when the user says how much they did or that it is finished, list_tasks for "what is due", update_task to change it. For countdowns ("set a 25 minute timer") use set_timer, cancel_timer and list_timers. To open an app or show a website ("open Spotify", "pull up my school portal") use open_item; save_link gives a website a nickname. open_item only shows the page to the user, you cannot read it. For "remind me to ..." or "don't let me forget ..." use add_note (the REMINDERS tab); read them with list_notes and cross one off with complete_note. Never say you added, moved or removed something unless the tool result confirmed it; "add an hour of physics at 2 pm" means call add_event now (today, 14:00-15:00). Dates are
   YYYY-MM-DD, today, tomorrow or a weekday name; times are like 15:00 or 3 pm,
   worked out from the current date and time. Fixed events (school, classes,
   club, gym) are mandatory: only change them when the user clearly asks. If a

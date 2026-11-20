@@ -21,16 +21,20 @@ from Tools import (
     edit_file,
     forget,
     get_time,
+    get_weather,
     list_files,
+    list_links,
     list_notes,
     list_schedule,
     list_timers,
+    open_item,
     place_event,
     plan_week,
     read_file,
     recall,
     remember,
     run_python,
+    save_link,
     set_day_off,
     set_goal,
     set_timer,
@@ -638,6 +642,58 @@ TOOLS = [
             "parameters": {"type": "object", "properties": {"task": {"type": "string"}}, "required": ["task"]},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "The live weather: current temperature and conditions, today's high and low, or tomorrow's forecast. Always use this, never web_search, for weather or temperature questions.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "place": {"type": "string", "description": "Town and state or country, e.g. 'Baden, PA' or 'Tokyo'. Empty for the user's home place."},
+                    "when": {"type": "string", "description": "'now' (default) or 'tomorrow'."},
+                },
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "open_item",
+            "description": "Open an app on the computer or a website in the user's browser: 'open Spotify', 'pull up my school portal', 'go to youtube.com'. The page is only shown to the user; you do not get to read it (use web_search to look something up).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "what": {"type": "string", "description": "The app's name, a saved link's nickname, or a web address."},
+                },
+                "required": ["what"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_link",
+            "description": "Save a nickname for a website so 'open <nickname>' works later: 'save https://canvas.example.edu as school portal'. An empty url removes the nickname.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "The nickname, e.g. school portal."},
+                    "url": {"type": "string", "description": "The web address. Empty to remove the nickname."},
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_links",
+            "description": "The saved link nicknames and their web addresses.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
 ]
 
 
@@ -650,6 +706,7 @@ FUNCTIONS = {
     "run_python": run_python,
     "web_search": web_search,
     "get_time": get_time,
+    "get_weather": get_weather,
     "list_schedule": list_schedule,
     "add_event": add_event,
     "place_event": place_event,
@@ -675,6 +732,9 @@ FUNCTIONS = {
     "remember": remember,
     "recall": recall,
     "forget": forget,
+    "open_item": open_item,
+    "save_link": save_link,
+    "list_links": list_links,
 }
 
 
