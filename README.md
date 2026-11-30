@@ -1,4 +1,4 @@
-# Iris V0.8.2 (formerly Jarvis)
+# Iris V0.9 (formerly Jarvis)
 
 A local, voice-first assistant built around Ollama, with a holographic control-center UI, a personality, long-term memory, a clock, a schedule you can talk to (with spoken reminders and a Reminders tab for "don't forget" notes), a "Iris wake up" wake word, tasks with deadlines that plan themselves, filesystem tools, a controlled Python runner, Tavily web search, and a permanent log book.
 
@@ -12,16 +12,18 @@ Iris/                      <- the folder can keep its old name; the assistant is
 ├── Agent.py                 <- the tool-calling loop and memory context (also runs in the terminal)
 ├── ToolSchemas.py           <- the tools the model may call and the function behind each
 ├── QuickPaths.py            <- common requests handled directly by rules, before the model
-├── Config.py                <- settings in one place: name, how you are addressed, voices, model
+├── Config.py                <- the default settings: name, how you are addressed, voices, model
+├── Settings.py              <- what you change in the SETTINGS tab (saved in settings.json) and quiet mode
 ├── Personality.py           <- the persona, example lines and system prompt
 ├── Strings.py               <- lines Iris says that do not come from the model (reminders, timers)
 ├── paths.py                 <- where code and personal data live (kept apart)
-├── Diagnostics.py           <- the DIAGNOSTICS button: checks Ollama, model, microphone, voice, data
+├── Diagnostics.py           <- SETTINGS > RUN DIAGNOSTICS: checks Ollama, model, microphone, voice, data
 ├── Llm.py                   <- the one place that calls Ollama chat (thinking switched off for speed)
 ├── requirements.txt         <- the Python packages the app needs
 ├── requirements-dev.txt     <- extra packages for the tests
 ├── .env                     <- your TAVILY_API_KEY (never committed)
 ├── .env.example             <- the template you copy to .env
+├── settings.json            <- your settings from the SETTINGS tab (created when you first save; never committed)
 ├── Memory/
 │   ├── __init__.py          <- memory facade: remember, recall, forget, context, end_session
 │   ├── store.py             <- reads/writes memory_data/ (profile + memories)
@@ -71,11 +73,19 @@ Run it from inside the project folder so the packages import correctly.
 
 Everything from V0.5 (memory, personality, clock, search), plus:
 
+- **A SETTINGS tab.** Change things without editing code:
+  - **General:** her name (the wake phrase follows it), how she addresses you ("sir", your name, or nothing), your home town for the weather, and whether she starts listening when the window opens.
+  - **Voice:** any voice installed on your computer, with a PREVIEW button.
+  - **Quiet mode:** the switch and your quiet hours (see below).
+  - **Model & keys:** pick from the models installed in Ollama (only ones that can use tools are offered) and paste your Tavily key for web search.
+  - **Diagnostics:** the RUN DIAGNOSTICS button.
+  Changes apply at once. They are saved in `settings.json` in your data folder; anything you never changed keeps following `Config.py` and `.env`.
+- **Quiet mode.** For class, the library or a sleeping house. Press QUIET under the eye (or say or type "quiet mode on"), or set quiet hours in SETTINGS, like Monday to Friday 07:30 to 14:30. While quiet: the microphone stays off and you type instead, replies appear as text only, and reminders and timers arrive as silent notifications. Quiet hours can cross midnight (22:00 to 07:00). The eye turns violet and says QUIET.
 - **A hologram eye.** The centre of the window is the iris of an eye with rings orbiting it. It shows what Iris is doing: cyan on standby, green listening, violet thinking, gold speaking, red when she is waiting for your yes or no. Around it: today's schedule, open tasks, running timers, and CPU and memory use.
 - **Live weather.** "What's the temperature in Baden, PA right now?", "is it going to rain tomorrow?". The answer comes from a weather service (Open-Meteo, free, no key) in about a second, not from a web search. Set `HOME_PLACE = "Baden, PA"` in `Config.py` and "what's the weather?" works without naming the town. Fahrenheit in the US, Celsius elsewhere.
 - **Type instead of speaking.** The box under the eye sends what you type as if you had said it.
 - **Open apps and websites.** "Open Spotify", "launch VS Code", "open youtube.com". Give a website a nickname once, by typing `save https://canvas.myschool.edu as school portal`, and from then on "open my school portal" works by voice. Nicknames are kept in `Schedule_data/links.json`. Opening a website only shows it in your browser; Iris does not read the page.
-- **Diagnostics.** The DIAGNOSTICS button checks that this computer is set up: Ollama, the model (and how fast it answers), memory search, the microphone, the voice, the internet, the web search key, your data files and disk space. Each line is green, amber or red with what to do about it, and COPY REPORT gives you text for a bug report. `python Diagnostics.py` runs the same checks in the Terminal.
+- **Diagnostics.** SETTINGS > RUN DIAGNOSTICS checks that this computer is set up: Ollama, the model (and how fast it answers), memory search, the microphone, the voice, the internet, the web search key, your data files and disk space. Each line is green, amber or red with what to do about it, and COPY REPORT gives you text for a bug report. `python Diagnostics.py` runs the same checks in the Terminal.
 - **Tasks with deadlines.** "I have a history essay due Friday, it'll take about 4 hours" or "I have a big chem test on Monday" (Iris asks how much time it needs). The work is split into sessions across your free time before the due date, shown in violet on the SCHEDULE tab with a TASKS list underneath (due date, priority, progress, time left and planned). See "Tasks with deadlines" below.
 - **A wake word.** Run `Wake.py` and say "Iris wake up". It opens the app, which greets you and goes straight to listening, with a sphere that expands into the dashboard.
 - **A schedule you can talk to.** Add, rename, move and delete events by voice ("add a physics session from 3 to 4 PM", "rename the 6 to 7 session to calculus"). The SCHEDULE tab shows the week (Sunday to Saturday) as a calendar with the hours down the left side.
@@ -146,6 +156,7 @@ Python packages (all in `requirements.txt`): ollama, tavily-python, python-doten
    memory_data/
    Schedule_data/
    models/
+   settings.json
    ```
 7. The first run, macOS asks for microphone permission. Allow it (System Settings > Privacy & Security > Microphone) for your terminal or VS Code.
 
@@ -234,7 +245,7 @@ Reminders come 15 minutes ahead. Events with `"remind": false` (e.g. school) nev
 - Approve or deny any edit, delete, forget or permanent-memory popup with YES or NO. Esc counts as NO.
 - Open the LOG BOOK to see everything Iris has done. Filter by FILES, RUN, WEB, MEMORY or VOICE.
 - Open the MEMORY tab to read your profile and memories, and delete any (click the X twice).
-- Something not working? Press DIAGNOSTICS.
+- Something not working? SETTINGS > RUN DIAGNOSTICS.
 - STOP (or tapping the eye) puts Iris in STANDBY; the conversation is saved to memory after 90 seconds there.
 
 **First thing to do:** tell Iris about yourself, e.g. "Remember that I live in Baden, Pennsylvania." Then check the MEMORY tab. If something doesn't save, type facts into `memory_data/profile.md` by hand, one per line starting with `- `.
@@ -253,10 +264,13 @@ Reminders come 15 minutes ahead. Events with `"remind": false` (e.g. school) nev
 
 ## Troubleshooting
 
-Start with the DIAGNOSTICS button (or `python Diagnostics.py`): it finds most of the problems below and says how to fix them.
+Start with SETTINGS > RUN DIAGNOSTICS (or `python Diagnostics.py`): it finds most of the problems below and says how to fix them.
 
 - **"There is no app or saved link called ...":** say the app's name as it appears in the Applications folder, or save the website first: `save https://example.com as <nickname>`.
-- **"model not installed":** `ollama pull qwen3.5:9b` (or set `IRIS_MODEL` in `.env`).
+- **"model not installed":** `ollama pull qwen3.5:9b`, or pick a model you have in SETTINGS > Model & keys.
+- **The window flashes and disappears (or never shows), but she still talks:** pywebview broke after the macOS 27.2.1 update. Put `IRIS_WINDOW=app` in `.env` and Iris opens in a Chrome / Edge / Brave app window instead (its own window, no tabs or address bar). `python App.py --app` does the same once; `--browser` opens a normal tab. Updating pywebview (`pip install -U pywebview pyobjc`) may fix the native window later.
+- **She won't listen when I tap the eye:** quiet mode is on (the eye is violet and says QUIET). Press QUIET, or check your quiet hours in SETTINGS.
+- **A setting looks stuck:** delete `settings.json` in your data folder to go back to the defaults in `Config.py`.
 - **ModuleNotFoundError: No module named 'Tools.schedule'** (or notes/timers): an old file is still importing them. Make sure you replaced every file from V0.8.1 and deleted `Tools/schedule.py`, `Tools/notes.py` and `Tools/timers.py`.
 - **The voice is not the one you expected:** Iris uses the first voice in `Config.VOICES_MAC` that is installed. Download Serena (Premium) in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or put a voice you have first in the list.
 - **`ollama pull` says "blocked redirect to a different host":** your network is intercepting the download. Try a phone hotspot or another network.
@@ -283,7 +297,7 @@ New in V0.5:
 
 ## Tuning
 
-- `Config.py`: NAME (Iris), USER_ADDRESS ("sir", or "" for none), VOICES_MAC / VOICES_WINDOWS (the first one installed is used), MODEL
+- The SETTINGS tab covers the common ones. `Config.py` holds the defaults: NAME (Iris), USER_ADDRESS ("sir", or "" for none), VOICES_MAC / VOICES_WINDOWS (the first one installed is used), MODEL
 - `Personality.py`: persona text and examples
 - `Strings.py`: the fixed spoken lines (reminders, timers)
 - `Memory/history.py`: MAX_TURNS (10), MAX_FULL_TURNS (120, kept for the summary)
@@ -295,6 +309,17 @@ New in V0.5:
 - `Server.py`: TASK_CHECK_MINUTES (10)
 - `paths.py` / `IRIS_DATA_DIR` in `.env`: move your personal data to another folder
 - `Llm.py`: THINK (True lets reasoning models think before answering)
+
+## What's new in V0.9
+
+- **SETTINGS tab** (General, Voice, Quiet mode, Model & keys, Diagnostics). `Settings.py` stores only what you changed in `settings.json` and applies it at once: the persona, greetings, wake phrase, voice, model and web search key all read the current value when they need it. Wake.py notices a change too (no restart needed for a new wake phrase). Every value is checked before it is saved; a damaged `settings.json` falls back to the defaults.
+- **Quiet mode**: the QUIET button, "quiet mode on/off" by voice or typed, and quiet hours per weekday. While quiet, nothing is spoken (replies, greetings, "searching..." lines, reminders, timers) and the microphone stays off; reminders and timers become silent notifications, also from Wake.py while the app is closed. Quiet starting while she is listening ends the listening.
+- The DIAGNOSTICS button moved into SETTINGS; QUIET took its place under the eye.
+- The web search key can be pasted in SETTINGS instead of editing `.env` (it is never shown back, and never written to the Log Book).
+- `settings.json` is in `.gitignore` (it can hold your key).
+- **Window modes** (`IRIS_WINDOW` in `.env` or `--app` / `--browser`): an app window in Chrome/Edge/Brave when pywebview's window doesn't appear. Closing it quits the app, like the native window.
+- **Hearing fix:** an empty answer from Google's speech service is retried once and then becomes a plain message; it no longer crashes the listening loop.
+- New test: `tests/test_settings.py`. The V0.8 behaviour check still gives the same 472 results.
 
 ## What's new in V0.8.2
 

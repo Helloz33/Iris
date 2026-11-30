@@ -16,11 +16,14 @@ import pyaudio
 from faster_whisper import WhisperModel
 
 import Config
+import Settings
 from Tools import reminders, system
+
+Config.load_saved()               # the name (and so the wake phrase) can be changed in the SETTINGS tab
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-PHRASES = Config.wake_phrases()   # e.g. {"iriswakeup", "irishwakeup", ...}, spaces/punctuation stripped
+PHRASES = Config.wake_phrases()   # e.g. {"iriswakeup", "irishwakeup", ...}; follows a name change in SETTINGS
 RATE = 16000
 CHUNK_SEC = 2
 THRESHOLD = 0.01             # tune: print(volume) while quiet vs talking
@@ -57,6 +60,8 @@ print(f"Listening for '{Config.NAME} wake up'...")
 previous = np.zeros(0, dtype=np.float32)
 
 while True:
+    Settings.current()                             # re-reads settings.json only when it changed
+    PHRASES = Config.wake_phrases()
     raw = stream.read(RATE * CHUNK_SEC, exception_on_overflow=False)
     chunk = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
     audio = np.concatenate([previous, chunk])

@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from . import permission, tasks
 from .rules import _task_overlaps, _applies, _bumpable, _busy, _conflict, _describe, _find, _free, _is_school, _new_id, _off, _shows, _span, _suggest
 from .store import DEFAULT, _load, _lock, _save
-from .timeparse import DAY_CODES, WEEKDAYS, _MONTHS, _WEEKDAY_NAMES, _fmt, _hhmm, _pretty_day, _to_date, _to_days, _to_min, _week_start
+from .timeparse import DAY_CODES, WEEKDAYS, _MONTHS, _WEEKDAY_NAMES, _fmt, _hhmm, _pretty_day, _to_date, _to_days, _to_min, _week_start  # noqa: F401
 
 
 def list_schedule(start_date: str = "", end_date: str = "") -> str:
@@ -216,6 +216,58 @@ def delete_event(event_id: str) -> str:
         return f"Deleted event: {_describe(found)}" + (f" {moved}" if moved else "")
     except (ValueError, RuntimeError) as exc:
         return f"Error: {exc}"
+
+
+def _name_matches(name: str, title: str) -> bool:
+    """'time block' matches 'Time'; 'physics' matches 'Physics review'; 'the dentist' matches 'Dentist'."""
+    want = set(re.findall(r"[a-z0-9]+", name.lower())) - {"block", "session", "time"} or set(re.findall(r"[a-z0-9]+", name.lower()))
+    have = set(re.findall(r"[a-z0-9]+", title.lower()))
+    return bool(want) and (want <= have or have <= set(re.findall(r"[a-z0-9]+", name.lower())))
+
+
+def remove_described(name: str = "", start: int | None = None, end: int | None = None, day: str = "today",
+                     every_week: bool = False) -> str | None:
+    """Remove the one event the user described by name and/or time on a day ('remove the time block from
+    6pm - 7pm'). A reply for the user, or None when nothing on that day fits (the model can try then)."""
+    try:
+        when = _to_date(day)
+    except Exception:
+        return None
+    data = _load()
+    on_day = [ev for ev in data["events"] if _shows(data, ev, when)]
+    protected = [ev for ev in data["protected"] if _shows(data, ev, when)]
+
+    def by_time(evs):
+        if start is None:
+            return evs
+        if end is None:
+            return [ev for ev in evs if _to_min(ev["start"]) == start or _to_min(ev["start"]) <= start < _to_min(ev["end"])]
+        exact = [ev for ev in evs if _to_min(ev["start"]) == start and _to_min(ev["end"]) == end]
+        return exact or [ev for ev in evs if _to_min(ev["start"]) < end and start < _to_min(ev["end"])]
+
+    found = by_time(on_day)
+    if name:
+        named = [ev for ev in found if _name_matches(name, ev["title"])]
+        if named or start is None:
+            found = named
+    if not found:
+        blocked = [ev for ev in by_time(protected) if not name or _name_matches(name, ev["title"])]
+        if blocked and start is not None:
+            return (f"{blocked[0]['title']} is protected time, not an event, so I can't remove it from here. "
+                    "Change it in the SCHEDULE tab.")
+        if start is not None:
+            return f"There is nothing on your schedule at {_fmt(start)} on {_pretty_day(when)}."
+        return None
+    if len(found) > 1:
+        names = " or ".join(f"{ev['title']} ({_fmt(_to_min(ev['start']))}-{_fmt(_to_min(ev['end']))})" for ev in found[:4])
+        return f"Which one should I remove: {names}?"
+    ev = found[0]
+    if ev.get("days") and not every_week:
+        days = ", ".join(ev["days"])
+        return (f"{ev['title']} repeats every week ({days}). To remove it for good, say "
+                f"\"delete {ev['title']} every week\".")
+    result = delete_event(ev["id"])
+    return result
 
 
 def _anchor_event(data: dict, day: date, name: str) -> tuple[int, int] | None:

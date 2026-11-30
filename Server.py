@@ -24,7 +24,8 @@ import Agent
 import Diagnostics
 import Memory
 import Config
-from Personality import AUTO_LISTEN_ON_START, greeting
+import Settings
+from Personality import greeting
 import paths
 from Schedule import notes as notes_tools
 from Schedule import timers, week_view
@@ -36,8 +37,10 @@ try:
 except ImportError:
     psutil = None
 
+Config.load_saved()                # what was changed in the SETTINGS tab
+
 PORT = 8765
-ITERATION = "V0.8.2"
+ITERATION = "V0.9"
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -177,8 +180,9 @@ class Hub:
         home = str(Path.home())
         return {
             "type": "snapshot",
-            "model": Agent.MODEL,
+            "model": Config.MODEL,
             "name": Config.NAME,
+            "quiet": quiet_info(),
             "iteration": ITERATION,
             "sandbox": str(SANDBOX).replace(home, "~"),
             "files": self.file_count(),
@@ -301,8 +305,13 @@ def schedule_view(start: str = "") -> dict:
     return view
 
 
+def quiet_info() -> dict:
+    on, why, until = Settings.quiet_now()
+    return {"on": on, "why": why, "until": until}
+
+
 def pulse() -> dict:
-    event = {"type": "pulse", "timers": timers.timers_view(), "cpu": None, "mem": None}
+    event = {"type": "pulse", "timers": timers.timers_view(), "cpu": None, "mem": None, "quiet": quiet_info()}
     if psutil is not None:
         event["cpu"] = psutil.cpu_percent(interval=None)
         event["mem"] = psutil.virtual_memory().percent
@@ -334,6 +343,36 @@ def run_diagnostics() -> None:
     threading.Thread(target=work, daemon=True, name="diagnostics").start()
 
 
+_SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home_place": "home town",
+                  "auto_listen": "listen on start", "voice": "voice", "model": "model",
+                  "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours"}
+
+
+def save_settings(changes: dict) -> None:
+    """The SETTINGS tab (or the QUIET button) changed something."""
+    ok, error, notes = Settings.save(changes)
+    hub.emit({"type": "settings_saved", "ok": ok, "error": error, "notes": notes, "changed": sorted(changes)})
+    if not ok:
+        return
+    detail = ", ".join(_SETTING_NAMES.get(k, k) for k in sorted(changes))   # never the values (the key is secret)
+    if changes.keys() != {"quiet_on"}:
+        hub.add_log("settings", "RUN", f"changed: {detail}", "ok")
+    session.check_quiet()
+    hub.emit(hub.snapshot())
+    hub.emit(pulse())
+    hub.emit(Settings.view())
+
+
+def preview_voice(voice: str) -> None:
+    """The PREVIEW button: say one line with that voice ("" = the automatic choice)."""
+    if voice and voice not in Settings.installed_voices():
+        hub.toast(f"The voice {voice} is not installed.")
+        return
+    line = f"Hello, I'm {Config.NAME}. This is how I sound."
+    if not system.speak(line, voice or Config.voice()):
+        hub.toast("This computer cannot preview voices.")
+
+
 def confirm(action: str, path: str, detail: str) -> bool:
     """Called from the agent thread. Blocks until the UI answers (or times out)."""
     req_id = uuid.uuid4().hex[:8]
@@ -358,6 +397,7 @@ class Session:
         self.say_proc: subprocess.Popen | None = None
         self.greeted = False
         self.reminder_lines: list[str] = []
+        self.was_quiet = Settings.quiet_now()[0]
 
     def _new_sid(self) -> int:
         with self.lock:
@@ -366,6 +406,9 @@ class Session:
 
     def toggle(self) -> None:
         if hub.state == "idle":
+            if Settings.quiet_now()[0]:
+                hub.toast("Quiet mode is on, so the microphone stays off. Type in the box, or press QUIET to turn it off.")
+                return
             self.start_listening()
         else:
             self.stop()
@@ -373,6 +416,10 @@ class Session:
     def start_listening(self, greeting_text: str = "") -> None:
         """Start the voice loop, optionally greeting the user first."""
         if hub.state != "idle":
+            return
+        if Settings.quiet_now()[0]:
+            if greeting_text:                # quiet mode: the greeting is shown, not spoken, and nothing listens
+                hub.emit({"type": "reply", "text": greeting_text, "latency_ms": hub.latency_ms})
             return
         sid = self._new_sid()
         threading.Thread(
@@ -391,7 +438,7 @@ class Session:
         """End the conversation and summarize it into long-term memory."""
         if not len(Memory.history):
             return False
-        started = Memory.end_session(Agent.MODEL, on_done=lambda: hub.emit(memory_list()), wait=wait, timeout=25)
+        started = Memory.end_session(Config.MODEL, on_done=lambda: hub.emit(memory_list()), wait=wait, timeout=25)
         if started:
             hub.add_log("end_session", "MEMORY", f"conversation saved ({reason})", "ok")
         return started
@@ -437,10 +484,34 @@ class Session:
                 print(f"[tasks] {exc}")
             time.sleep(TASK_CHECK_MINUTES * 60)
 
+    def check_quiet(self) -> None:
+        """Quiet mode just began or ended (the switch, or quiet hours starting/ending): act on it once."""
+        quiet, why, until = Settings.quiet_now()
+        if quiet == self.was_quiet:
+            return
+        self.was_quiet = quiet
+        if quiet:
+            if hub.state in ("listening", "speaking"):
+                self._new_sid()              # ends the voice loop
+                self._kill_speech()
+                hub.set_state("idle")
+            reason = f"quiet hours until {until}" if why == "hours" else "the switch"
+            hub.add_log("quiet_mode", "VOICE", f"on ({reason})", "ok")
+            hub.toast(("Quiet hours started" if why == "hours" else "Quiet mode on") +
+                      ". Type to " + Config.NAME + "; replies are text only and reminders are silent notifications.")
+        else:
+            hub.add_log("quiet_mode", "VOICE", "off", "ok")
+            hub.toast("Quiet mode is off. Tap the eye to talk.")
+
     def watch_pulse(self) -> None:
-        """Every few seconds: running timers, plus CPU and memory use when psutil is installed."""
+        """Every few seconds: running timers, plus CPU and memory use when psutil is installed.
+        Also notices quiet hours starting and ending."""
         while True:
             time.sleep(PULSE_SECONDS)
+            try:
+                self.check_quiet()
+            except Exception as exc:
+                print(f"[quiet] {exc}")
             if not hub.clients:
                 continue
             try:
@@ -465,10 +536,12 @@ class Session:
 
     def remind(self, item: dict) -> None:
         """A schedule reminder is due (called from the reminder thread)."""
-        hub.add_log("reminder", "RUN", item["title"], "quiet" if item["quiet"] else "spoken")
+        silent = Settings.quiet_now()[0]
+        hub.add_log("reminder", "RUN", item["title"], "silent (quiet mode)" if silent else
+                    "quiet" if item["quiet"] else "spoken")
         hub.toast(item["text"])
         reminders.notify(item["text"])
-        if item["quiet"]:
+        if item["quiet"] or silent:
             return
         with self.lock:
             self.reminder_lines.append(item["text"])
@@ -476,16 +549,24 @@ class Session:
             self.say_reminders()             # otherwise the voice loop says it between turns
 
     def timer_done(self, text: str) -> None:
-        """A timer ended (called from its timer thread). Timers always speak, even in quiet hours."""
-        hub.add_log("timer", "RUN", text, "done")
+        """A timer ended (called from its timer thread). It speaks, except in quiet mode (then it is a
+        silent notification, like reminders)."""
+        silent = Settings.quiet_now()[0]
+        hub.add_log("timer", "RUN", text, "silent (quiet mode)" if silent else "done")
         hub.toast(text)
         reminders.notify(text)
+        if silent:
+            return
         with self.lock:
             self.reminder_lines.append(text)
         if hub.state == "idle":
             self.say_reminders()
 
     def say_reminders(self) -> None:
+        if Settings.quiet_now()[0]:          # quiet began after these were queued: they were already shown
+            with self.lock:
+                self.reminder_lines.clear()
+            return
         was = hub.state
         while True:
             with self.lock:
@@ -500,6 +581,8 @@ class Session:
 
     def announce(self, text: str) -> None:
         """Speak a short status line (e.g. "Searching for...") mid-turn."""
+        if Settings.quiet_now()[0]:
+            return
         hub.set_state("speaking")
         self._speak(text)
         hub.set_state("thinking")
@@ -514,6 +597,8 @@ class Session:
                 hub.emit({"type": "reply", "text": greeting_text, "latency_ms": hub.latency_ms})
                 self._speak(greeting_text)
             while sid == self.sid:
+                if Settings.quiet_now()[0]:
+                    break                    # quiet mode began: stop listening (check_quiet says so)
                 if self.reminder_lines:
                     self.say_reminders()
                     if sid != self.sid:
@@ -553,6 +638,9 @@ class Session:
             return False
         hub.latency_ms = int((time.time() - started) * 1000)
         hub.emit({"type": "reply", "text": reply, "latency_ms": hub.latency_ms})
+        if Settings.quiet_now()[0]:
+            hub.add_log("text_to_speech", "VOICE", "reply shown, not spoken (quiet mode)", "quiet")
+            return sid == self.sid
         hub.set_state("speaking")
         self._speak(reply)
         hub.add_log("text_to_speech", "VOICE", "reply spoken", "ok")
@@ -584,7 +672,7 @@ async def lifespan(app: FastAPI):
     reminders.start(deliver=session.remind)
     timers.start(deliver=session.timer_done)
     # A conversation the app never got to save (crash, force quit, closed window) is saved now.
-    threading.Thread(target=lambda: Memory.recover_session(Agent.MODEL, on_done=lambda: hub.emit(memory_list())),
+    threading.Thread(target=lambda: Memory.recover_session(Config.MODEL, on_done=lambda: hub.emit(memory_list())),
                      daemon=True).start()
     threading.Thread(target=session.watch_session, daemon=True, name="session-watch").start()
     threading.Thread(target=session.watch_tasks, daemon=True, name="task-watch").start()
@@ -640,6 +728,16 @@ def handle(msg: dict) -> None:
         hub.emit(memory_list())
     elif kind == "diagnostics":
         run_diagnostics()
+    elif kind == "get_settings":
+        threading.Thread(target=lambda: hub.emit(Settings.view()), daemon=True).start()
+    elif kind == "save_settings":
+        changes = msg.get("changes")
+        if isinstance(changes, dict):
+            threading.Thread(target=save_settings, args=(changes,), daemon=True).start()
+    elif kind == "set_quiet":
+        threading.Thread(target=save_settings, args=({"quiet_on": bool(msg.get("on"))},), daemon=True).start()
+    elif kind == "preview_voice":
+        threading.Thread(target=preview_voice, args=(str(msg.get("voice", "")),), daemon=True).start()
     elif kind == "quit":
         session.stop()
 
@@ -662,7 +760,7 @@ async def ws_endpoint(ws: WebSocket):
     await ws.send_json(hub.snapshot())
     await ws.send_json(pulse())
     # First window of this run: greet, then go straight to listening.
-    if AUTO_LISTEN_ON_START and not session.greeted:
+    if Config.AUTO_LISTEN_ON_START and not session.greeted:
         session.greeted = True
         session.start_listening(greeting())
     try:

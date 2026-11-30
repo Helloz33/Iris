@@ -13,3 +13,5 @@ logs/
 .env
 Schedule_data/
 models/
+settings.json
+.window/

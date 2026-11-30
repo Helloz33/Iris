@@ -31,7 +31,7 @@ from Tools import (
     speak,
 )
 
-MODEL = Config.MODEL
+MODEL = Config.MODEL      # the model at startup; the SETTINGS tab can change Config.MODEL later, so read that
 MAX_TOOL_CALLS = 8
 
 
@@ -193,7 +193,7 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
     sched_nudged = False
 
     while calls_used < MAX_TOOL_CALLS:
-        response = Llm.chat(MODEL, messages, TOOLS)
+        response = Llm.chat(Config.MODEL, messages, TOOLS)
 
         message = response.message
         calls = message.tool_calls or []
@@ -327,19 +327,19 @@ def check_ollama() -> bool:
         return False
 
     try:
-        info = ollama.show(MODEL)
+        info = ollama.show(Config.MODEL)
 
     except Exception:
         print(
-            f"Error: model '{MODEL}' is not installed. "
-            f"Run: ollama pull {MODEL}  (or set IRIS_MODEL in .env)"
+            f"Error: model '{Config.MODEL}' is not installed. "
+            f"Run: ollama pull {Config.MODEL}  (or pick another model in the SETTINGS tab)"
         )
         return False
 
     capabilities = getattr(info, "capabilities", None)
     if capabilities and "tools" not in capabilities:
         print(
-            f"Warning: '{MODEL}' does not list tool support, so {Config.NAME} may "
+            f"Warning: '{Config.MODEL}' does not list tool support, so {Config.NAME} may "
             "not be able to use its tools with it."
         )
 
@@ -357,7 +357,7 @@ def save_session(wait: bool = False) -> None:
     """Summarize this conversation into long-term memory (background job)."""
 
     done = threading.Event()
-    started = Memory.end_session(MODEL, on_done=done.set)
+    started = Memory.end_session(Config.MODEL, on_done=done.set)
 
     if started and wait:
         print("Saving what I learned...")
@@ -367,10 +367,11 @@ def save_session(wait: bool = False) -> None:
 def main() -> None:
     """Start the interactive terminal version."""
 
+    Config.load_saved()
     SANDBOX.mkdir(parents=True, exist_ok=True)
 
     print(f"{Config.NAME} (terminal)")
-    print(f"Model:   {MODEL}")
+    print(f"Model:   {Config.MODEL}")
     print(f"Sandbox: {SANDBOX}")
     print(
         "Type 'exit', 'quit', or 'bye' to close. Type 'voice' as your first "

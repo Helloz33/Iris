@@ -1,5 +1,5 @@
-"""Settings in one place. Change them here (or in .env) instead of hunting through the code.
-The V0.9 Settings tab will edit these for you."""
+"""The default settings. The SETTINGS tab in the app changes them for you (saved in settings.json
+in your data folder, see Settings.py); a value set there wins over the one here."""
 from __future__ import annotations
 
 import os
@@ -15,6 +15,7 @@ USER_ADDRESS = "sir"          # how the assistant addresses you; "" to never add
 # System Voice > Manage Voices). If none is installed, the system's default voice is used.
 VOICES_MAC = ["Serena (Premium)", "Serena (Enhanced)", "Serena", "Kate (Enhanced)", "Kate", "Samantha (Enhanced)", "Samantha"]
 VOICES_WINDOWS = ["Microsoft Hazel Desktop", "Microsoft Zira Desktop"]
+VOICE = ""                    # one voice picked in the SETTINGS tab; "" = the first installed one from the lists above
 HOME_PLACE = ""               # your town for "what's the weather?", e.g. "Baden, PA". "" = always ask which place
 AUTO_LISTEN_ON_START = True   # greet when the window opens, then go straight to listening
 
@@ -30,7 +31,8 @@ def voice() -> str:
     global _voice
     if _voice is None:
         from Tools import system
-        _voice = system.pick_voice(VOICES_WINDOWS if system.IS_WIN else VOICES_MAC)
+        wanted = VOICES_WINDOWS if system.IS_WIN else VOICES_MAC
+        _voice = system.pick_voice(([VOICE] if VOICE else []) + wanted)
     return _voice
 
 
@@ -40,3 +42,12 @@ def wake_phrases() -> set[str]:
     name = "".join(ch for ch in NAME.lower() if ch.isalpha())
     spellings = {name} | ({"iris", "irish", "iriss", "irus", "irys", "eyeris", "ires"} if name == "iris" else set())
     return {f"{s}wakeup" for s in spellings}
+
+
+def load_saved() -> None:
+    """Apply what was changed in the SETTINGS tab (Settings.py). Called once at startup."""
+    try:
+        import Settings
+        Settings.current()
+    except Exception as exc:                 # a damaged settings.json must never stop the app
+        print(f"[settings] using the defaults: {exc}")

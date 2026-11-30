@@ -9,7 +9,7 @@ import Config
 import Llm
 import Memory
 import Strings
-from Personality import PERSONA, PHRASE_PROMPT
+import Personality
 from Schedule import (
     find_rename_target,
     is_confirmation,
@@ -19,8 +19,10 @@ from Schedule import (
     parse_homework_request,
     parse_note_request,
     parse_place_request,
+    parse_remove_event,
     parse_task_request,
     parse_timer_request,
+    remove_described,
     sounds_like_add,
 )
 from ToolSchemas import FUNCTIONS
@@ -52,6 +54,9 @@ def _quick_schedule(user_text: str) -> str | None:
     placed = _quick_place(user_text)
     if placed:
         return placed
+    removed = _quick_remove(user_text)
+    if removed:
+        return removed
     try:
         args = parse_add_request(user_text, previous)
     except Exception:
@@ -207,6 +212,24 @@ def _quick_clear(user_text: str) -> str | None:
     return "I could not clear that. " + " ".join(failed)
 
 
+def _quick_remove(user_text: str) -> str | None:
+    """'remove the time block from 6pm - 7pm', 'delete Time from my schedule', 'cancel the 6 pm thing'
+    -> the one matching event is deleted directly (several matches: ask which; a weekly event: ask
+    before removing every week)."""
+    try:
+        parsed = parse_remove_event(user_text)
+        if not parsed:
+            return None
+        result = remove_described(**parsed)
+    except Exception:
+        return None
+    if not result:
+        return None
+    if result.startswith("Deleted event: "):
+        return phrase(result)
+    return result.removeprefix("Error: ")
+
+
 def _quick_dayoff(user_text: str, previous: str = "") -> str | None:
     """'mark today and tomorrow as days off from school' (or a bare 'do it' after a declined
     one) -> set_day_off, handled directly. A declined prompt is never permanent."""
@@ -302,8 +325,8 @@ def phrase(result: str) -> str:
         response = Llm.chat(
             Config.MODEL,
             [
-                {"role": "system", "content": PERSONA},
-                {"role": "user", "content": PHRASE_PROMPT + result},
+                {"role": "system", "content": Personality.persona()},
+                {"role": "user", "content": Personality.phrase_prompt() + result},
             ],
         )
         text = " ".join((response.message.content or "").split())
@@ -322,7 +345,35 @@ def phrase(result: str) -> str:
 
 def quick_reply(user_text: str) -> str | None:
     """The direct-path reply for this request, or None if the model should handle it."""
-    return _quick_timer(user_text) or _quick_schedule(user_text) or _quick_open(user_text) or _quick_weather(user_text)
+    return (_quick_quiet(user_text) or _quick_timer(user_text) or _quick_schedule(user_text)
+            or _quick_open(user_text) or _quick_weather(user_text))
+
+
+_QUIET = re.compile(r"^(?:(?:please|ok|okay|hey|can you|could you)\s+)*(?:(turn|switch|put|go)\s+(?:on|into|to)\s+|start\s+|enter\s+|"
+                    r"(turn|switch)\s+off\s+|(?:stop|end|exit|leave|cancel)\s+)?(?:the\s+)?quiet\s+mode"
+                    r"(?:\s+(on|off))?(?:\s+(?:please|now))?\s*[.!?]*$", re.I)
+
+
+def _quick_quiet(user_text: str) -> str | None:
+    """'quiet mode on' / 'turn off quiet mode' -> the QUIET switch (also in the SETTINGS tab)."""
+    m = _QUIET.match(" ".join(str(user_text).split()))
+    if not m:
+        return None
+    lead = (user_text.lower().split("quiet")[0])
+    off = m.group(3) == "off" or bool(re.search(r"\b(off|stop|end|exit|leave|cancel)\b", lead))
+    on = m.group(3) == "on" or bool(re.search(r"\b(on|into|to|start|enter)\b", lead))
+    if off == on:
+        return None                      # "quiet mode" alone: not clear which way
+    import Settings
+    ok, error, _ = Settings.save({"quiet_on": on})
+    if not ok:
+        return error
+    if on:
+        return "Quiet mode on. I'll answer in text only, and reminders will be silent notifications."
+    still, why, until = Settings.quiet_now()
+    if still and why == "hours":
+        return f"The quiet switch is off, but your quiet hours run until {until}, so I'm staying quiet until then."
+    return Strings.with_address("Quiet mode off. I'm talking again")
 
 
 def _quick_weather(user_text: str) -> str | None:

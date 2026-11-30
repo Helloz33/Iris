@@ -1,0 +1,294 @@
+"""Your settings, as changed in the SETTINGS tab. Saved in <data folder>/settings.json.
+
+Config.py holds the defaults; this file only stores what you changed. A setting you never touched
+keeps following Config.py (and .env: IRIS_MODEL and TAVILY_API_KEY still work).
+
+    current()            every setting (defaults + your changes), re-read if the file changed,
+                         so Wake.py sees a change made in the app without a restart
+    save(changes)        check and store changes -> (ok, message, notes)
+    quiet_now(now=None)  (is quiet mode on right now?, why, until when)
+    view()               what the SETTINGS tab shows (the web search key is never sent back)
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+from datetime import datetime, timedelta
+
+import Config
+import paths
+
+DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]          # index = date.weekday()
+MAX_QUIET_WINDOWS = 6
+
+# The code defaults, captured once before any saved setting is applied.
+DEFAULTS = {
+    "name": Config.NAME,
+    "user_address": Config.USER_ADDRESS,
+    "home_place": Config.HOME_PLACE,
+    "auto_listen": Config.AUTO_LISTEN_ON_START,
+    "voice": "",                       # "" = the first installed voice from Config.VOICES_MAC / VOICES_WINDOWS
+    "model": "",                       # "" = IRIS_MODEL from .env, else Config's default
+    "tavily_key": "",                  # "" = TAVILY_API_KEY from .env
+    "quiet_on": False,                 # the QUIET switch
+    "quiet_hours": [],                 # [{"days": ["MO", ...], "start": "08:00", "end": "15:00"}, ...]
+}
+_ENV_MODEL = Config.MODEL
+_ENV_TAVILY = os.getenv("TAVILY_API_KEY", "")
+
+_lock = threading.Lock()
+_cache: dict | None = None
+_cache_mtime: float | None = -1.0
+
+
+def _file():
+    return paths.DATA_ROOT / "settings.json"
+
+
+# --- reading and applying ---------------------------------------------------------------------
+def _read() -> dict:
+    try:
+        data = json.loads(_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if k in DEFAULTS} if isinstance(data, dict) else {}
+
+
+def _mtime() -> float | None:
+    try:
+        return _file().stat().st_mtime
+    except OSError:
+        return None
+
+
+def _apply(values: dict) -> None:
+    """Make the rest of the app use these values (everything reads Config at the moment it needs it)."""
+    Config.NAME = values["name"]
+    Config.USER_ADDRESS = values["user_address"]
+    Config.HOME_PLACE = values["home_place"]
+    Config.AUTO_LISTEN_ON_START = values["auto_listen"]
+    Config.MODEL = values["model"] or _ENV_MODEL
+    if Config.VOICE != values["voice"]:
+        Config.VOICE = values["voice"]
+        Config._voice = None                      # pick again on next use
+    key = values["tavily_key"] or _ENV_TAVILY
+    if key:
+        os.environ["TAVILY_API_KEY"] = key
+    else:
+        os.environ.pop("TAVILY_API_KEY", None)
+
+
+def current() -> dict:
+    """All settings. Cheap to call often: the file is only read again when it changed."""
+    global _cache, _cache_mtime
+    mtime = _mtime()
+    with _lock:
+        if _cache is None or mtime != _cache_mtime:
+            _cache = {**DEFAULTS, **_read()}
+            _cache_mtime = mtime
+            _apply(_cache)
+        return dict(_cache)
+
+
+def reset_cache() -> None:
+    """Forget what was read (the tests point the data folder somewhere new)."""
+    global _cache, _cache_mtime
+    with _lock:
+        _cache, _cache_mtime = None, -1.0
+
+
+# --- checking and saving ----------------------------------------------------------------------
+_NAME_OK = re.compile(r"^[A-Za-z][A-Za-z '\-]{0,23}$")
+_TIME = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+
+
+def _clean_hours(value) -> tuple[list, str]:
+    if not isinstance(value, list):
+        return [], "Quiet hours must be a list."
+    if len(value) > MAX_QUIET_WINDOWS:
+        return [], f"At most {MAX_QUIET_WINDOWS} quiet-hour windows."
+    out = []
+    for i, w in enumerate(value, 1):
+        if not isinstance(w, dict):
+            return [], f"Quiet hours {i} is not valid."
+        days = [d for d in DAYS if d in {str(x).upper() for x in (w.get("days") or [])}]
+        start, end = str(w.get("start", "")).strip(), str(w.get("end", "")).strip()
+        if not days:
+            return [], f"Quiet hours {i}: pick at least one day."
+        if not _TIME.match(start) or not _TIME.match(end):
+            return [], f"Quiet hours {i}: times look like 08:00 or 15:30."
+        start, end = (f"{int(t.split(':')[0]):02d}:{t.split(':')[1]}" for t in (start, end))
+        if start == end:
+            return [], f"Quiet hours {i}: the start and end are the same time."
+        out.append({"days": days, "start": start, "end": end})
+    return out, ""
+
+
+def check(changes: dict) -> tuple[dict, str, list[str]]:
+    """Check changes. -> (cleaned changes, error or "", notes for the user)."""
+    clean, notes = {}, []
+    for key, value in (changes or {}).items():
+        if key not in DEFAULTS:
+            return {}, f"There is no setting called {key}.", []
+        if key == "name":
+            value = " ".join(str(value).split())
+            if not _NAME_OK.match(value):
+                return {}, "The name can use letters, spaces, ' and - (up to 24 characters), starting with a letter.", []
+        elif key == "user_address":
+            value = " ".join(str(value).split())
+            if len(value) > 30:
+                return {}, "How she addresses you can be at most 30 characters.", []
+        elif key == "home_place":
+            value = " ".join(str(value).split())
+            if len(value) > 60:
+                return {}, "The home town can be at most 60 characters.", []
+            if value:
+                try:
+                    from Tools import weather
+                    spot = weather.find_place(value)
+                except Exception:
+                    spot = "offline"
+                if spot is None:
+                    return {}, f'The weather service does not know "{value}". Try the town with its state, like "Baden, PA".', []
+                if spot == "offline":
+                    notes.append("The home town could not be checked right now (no internet?), so it was saved as typed.")
+                else:
+                    notes.append(f"Home town found: {spot['name']}, {spot['region']}.".replace(", .", "."))
+        elif key in ("auto_listen", "quiet_on"):
+            if not isinstance(value, bool):
+                return {}, f"{key} must be on or off.", []
+        elif key == "voice":
+            value = str(value).strip()
+            voices = installed_voices()
+            if value and voices and value not in voices:
+                return {}, f"The voice {value} is not installed on this computer.", []
+        elif key == "model":
+            value = str(value).strip()
+            models = installed_models()
+            if value and models:
+                found = next((m for m in models if m["name"] == value), None)
+                if not found:
+                    return {}, f"The model {value} is not installed. Install it with: ollama pull {value}", []
+                if found["tools"] is False:
+                    return {}, f"{value} cannot use tools, so {Config.NAME} could not do anything with it. Pick another model.", []
+            if value and value != current()["model"]:
+                notes.append("The first answer with the new model is slower while it loads.")
+        elif key == "tavily_key":
+            value = str(value).strip()
+            if value and (len(value) < 10 or len(value) > 200 or re.search(r"\s", value)):
+                return {}, "That does not look like a Tavily key (it has no spaces and usually starts with tvly-).", []
+        elif key == "quiet_hours":
+            value, error = _clean_hours(value)
+            if error:
+                return {}, error, []
+        clean[key] = value
+    return clean, "", notes
+
+
+def save(changes: dict) -> tuple[bool, str, list[str]]:
+    """Check, store and apply changes. -> (ok, error message or "", notes)."""
+    global _cache, _cache_mtime
+    clean, error, notes = check(changes)
+    if error:
+        return False, error, []
+    if not clean:
+        return True, "", []
+    with _lock:
+        stored = _read()
+        for key, value in clean.items():
+            if value == DEFAULTS[key]:
+                stored.pop(key, None)          # back to the default: keep the file small
+            else:
+                stored[key] = value
+        path = _file()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(stored, indent=1), encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError as exc:
+            return False, f"Settings could not be saved ({exc.strerror or exc}).", []
+        _cache, _cache_mtime = {**DEFAULTS, **stored}, _mtime()
+        _apply(_cache)
+    if "name" in clean:
+        notes.append(f'The wake phrase is now "{Config.NAME} wake up". The window title changes the next time the app starts.')
+    return True, "", notes
+
+
+# --- quiet mode -------------------------------------------------------------------------------
+def _minutes(hhmm: str) -> int:
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def quiet_now(now: datetime | None = None) -> tuple[bool, str, str]:
+    """(quiet?, "switch" or "hours" or "", until "15:00" or ""). Windows may cross midnight (22:00-07:00)."""
+    values = current()
+    if values["quiet_on"]:
+        return True, "switch", ""
+    now = now or datetime.now()
+    today, yesterday = DAYS[now.weekday()], DAYS[(now - timedelta(days=1)).weekday()]
+    t = now.hour * 60 + now.minute
+    for w in values["quiet_hours"]:
+        start, end = _minutes(w["start"]), _minutes(w["end"])
+        if start < end:
+            if today in w["days"] and start <= t < end:
+                return True, "hours", w["end"]
+        elif (today in w["days"] and t >= start) or (yesterday in w["days"] and t < end):
+            return True, "hours", w["end"]
+    return False, "", ""
+
+
+# --- what the tab shows -----------------------------------------------------------------------
+def installed_voices() -> list[str]:
+    try:
+        from Tools import system
+        return system.installed_voices()
+    except Exception:
+        return []
+
+
+def installed_models() -> list[dict]:
+    """[{"name", "tools": True/False/None, "vision": ...}] for the models Ollama has. [] if Ollama is not running."""
+    try:
+        import ollama
+        listed = ollama.list()
+    except Exception:
+        return []
+    out = []
+    for m in getattr(listed, "models", None) or []:
+        name = getattr(m, "model", "") or ""
+        if not name or "embed" in name:
+            continue
+        caps = None
+        try:
+            caps = list(getattr(ollama.show(name), "capabilities", None) or []) or None
+        except Exception:
+            pass
+        out.append({"name": name, "tools": None if caps is None else "tools" in caps,
+                    "vision": None if caps is None else "vision" in caps})
+    return sorted(out, key=lambda m: m["name"])
+
+
+def view(with_options: bool = True) -> dict:
+    values = current()
+    key = values.pop("tavily_key")
+    quiet, why, until = quiet_now()
+    out = {
+        "type": "settings",
+        "values": values,
+        "defaults": {k: v for k, v in DEFAULTS.items() if k != "tavily_key"},
+        "key": {"saved": bool(key), "from_env": bool(not key and _ENV_TAVILY),
+                "ends": key[-4:] if key else (_ENV_TAVILY[-4:] if _ENV_TAVILY else "")},
+        "model_in_use": Config.MODEL,
+        "env_model": _ENV_MODEL,
+        "voice_in_use": Config.voice(),
+        "quiet": {"on": quiet, "why": why, "until": until},
+        "file": str(_file()).replace(os.path.expanduser("~"), "~"),
+    }
+    if with_options:
+        out["voices"] = installed_voices()
+        out["models"] = installed_models()
+    return out

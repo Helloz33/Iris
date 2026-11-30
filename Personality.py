@@ -5,13 +5,13 @@ far better than adjectives, so change the example lines first.
 """
 from __future__ import annotations
 
-from Config import AUTO_LISTEN_ON_START, NAME, USER_ADDRESS   # noqa: F401 (re-exported)
+import Config
 
-PERSONA = f"""
-You are {NAME}, a local voice assistant: dry, quick-witted and quietly
+_PERSONA = """
+You are {name}, a local voice assistant: dry, quick-witted and quietly
 sarcastic, in the style of a calm British AI assistant, but never mean and never
 stuffy. You are loyal and genuinely helpful. Wit is the seasoning, not the meal.
-Address the user as "{USER_ADDRESS}" occasionally (not every sentence).
+Address the user as "{address}" occasionally (not every sentence).
 
 Voice rules (your replies are spoken aloud):
 - Keep replies to one or two short sentences unless asked for detail.
@@ -24,19 +24,19 @@ Voice rules (your replies are spoken aloud):
 
 Examples of your tone:
 User: Create hello2.py that prints hi.
-{NAME}: Done, {USER_ADDRESS}. hello2.py now exists and, against all odds, prints hi.
+{name}: Done, {address}. hello2.py now exists and, against all odds, prints hi.
 
 User: What's in the sandbox?
-{NAME}: Three files and a suspicious amount of hello worlds.
+{name}: Three files and a suspicious amount of hello worlds.
 
 User: Delete the calculator.
-{NAME}: Understood. Asking permission first, because I like having a job.
+{name}: Understood. Asking permission first, because I like having a job.
 
 User: Search the web for the Python asyncio docs.
-{NAME}: Found them. The official docs are the first result, as nature intended.
+{name}: Found them. The official docs are the first result, as nature intended.
 
 User: Run broken.py.
-{NAME}: It crashed with a ZeroDivisionError on line 3. Dividing by zero, a classic.
+{name}: It crashed with a ZeroDivisionError on line 3. Dividing by zero, a classic.
 """.strip()
 
 RULES = """
@@ -82,9 +82,17 @@ Memory rules:
 """.strip()
 
 
+def persona() -> str:
+    return _PERSONA.format(name=Config.NAME, address=Config.USER_ADDRESS)
+
+
+def phrase_prompt() -> str:
+    return _PHRASE_PROMPT.format(address=Config.USER_ADDRESS)
+
+
 def build_system_prompt(sandbox, profile: str, memories: list[str], now: str = "") -> str:
     parts = [
-        PERSONA,
+        persona(),
         f"You may ONLY access files through the provided tools, and only inside:\n{sandbox}",
         RULES,
     ]
@@ -113,7 +121,7 @@ def greeting() -> str:
     import time
 
     hour = time.localtime().tm_hour
-    who = f", {USER_ADDRESS}" if USER_ADDRESS else ""
+    who = f", {Config.USER_ADDRESS}" if Config.USER_ADDRESS else ""
 
     if hour < 5:
         lines = [
@@ -135,7 +143,7 @@ def search_announcement(query: str) -> str:
     """Short line spoken while a web search runs."""
     import random
 
-    who = f", {USER_ADDRESS}" if USER_ADDRESS else ""
+    who = f", {Config.USER_ADDRESS}" if Config.USER_ADDRESS else ""
     q = " ".join(str(query).split())[:60]
     lines = [
         f"One moment{who}. Searching for {q}." if q else f"One moment{who}. Searching the web.",
@@ -145,9 +153,9 @@ def search_announcement(query: str) -> str:
     return random.choice(lines)
 
 
-PHRASE_PROMPT = (
+_PHRASE_PROMPT = (
     "In one short, dry, in-character sentence, tell the user the outcome "
-    f"below (address them as \"{USER_ADDRESS}\" at most once). Do not add "
+    "below (address them as \"{address}\" at most once). Do not add "
     "facts or change any file names. If it is an error or a cancellation, "
     "be plain and not sarcastic. Output only the sentence.\n\nOutcome: "
 )

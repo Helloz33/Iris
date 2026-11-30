@@ -136,6 +136,47 @@ linear-gradient(var(--rd),var(--rd)) bottom right/18px 1px no-repeat,linear-grad
 .dg b{font-weight:500}.dg span{color:var(--tx);overflow-wrap:anywhere}.dg .fix{color:var(--am);margin-top:3px;overflow-wrap:anywhere}
 @media(max-width:560px){.dg{grid-template-columns:10px minmax(0,1fr)}.dg>div{grid-column:2}}
 @media(prefers-reduced-motion:reduce){.dg i.wait{animation:none}}
+/* V0.9: SETTINGS tab and quiet mode */
+#v-set,#v-set>.glass{width:100%}
+.setgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+@media(min-width:1000px){.setgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.scard.wide{grid-column:1/-1}}
+.scard{position:relative;border:1px solid rgba(34,211,238,.14);background:rgba(4,10,18,.55);padding:16px;min-width:0;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.sh-t{font-family:'Orbitron',sans-serif;font-weight:500;font-size:12px;letter-spacing:.22em;color:var(--cy)}
+.sdesc{font-size:12px;color:var(--dim);margin:4px 0 6px;line-height:1.55}
+.field{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;align-items:start;padding:11px 0;border-bottom:1px dashed rgba(34,211,238,.12)}
+.field label,.flabel{font-size:12px;color:var(--tx);padding-top:8px}
+.scard small{display:block;font-size:10.5px;color:var(--dim);margin-top:5px;line-height:1.5}
+.in{width:100%;min-width:0;background:rgba(0,0,0,.45);border:1px solid rgba(34,211,238,.25);color:var(--tx);font:inherit;font-size:12px;padding:8px 10px;outline:0;border-radius:0}
+.in:focus{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy),0 0 14px rgba(34,211,238,.2)}
+.in::placeholder{color:#3d5568}
+select.in{appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2322d3ee' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+select.in option{background:#0a1320;color:var(--tx)}
+select.in option:disabled{color:#4b5f72}
+.sw{position:relative;width:46px;height:24px;border:1px solid rgba(34,211,238,.35);background:rgba(0,0,0,.45);cursor:pointer;margin-top:4px;padding:0}
+.sw i{position:absolute;top:3px;left:3px;width:16px;height:16px;background:var(--dim);transition:transform .2s,background .2s}
+.sw[aria-checked="true"]{border-color:var(--cy);background:rgba(34,211,238,.15)}
+.sw[aria-checked="true"] i{transform:translateX(22px);background:var(--cy);box-shadow:0 0 10px var(--cy)}
+.sw:focus-visible,.day:focus-visible,.linkbtn:focus-visible{outline:1px solid var(--cy);outline-offset:2px}
+.sfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.sstat{font-size:11px;color:var(--dim);min-width:0;overflow-wrap:anywhere;flex:1}
+.sstat.ok{color:var(--gr)}.sstat.err{color:var(--rd)}.sstat.note{color:var(--am)}
+.linkbtn{background:none;border:0;color:var(--rd);font:inherit;font-size:10.5px;letter-spacing:.08em;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.qh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:9px 0;border-bottom:1px dashed rgba(34,211,238,.12)}
+.qh .days{display:flex;gap:3px}
+.day{width:28px;height:26px;border:1px solid rgba(34,211,238,.25);background:rgba(0,0,0,.4);color:var(--dim);font:inherit;font-size:10px;cursor:pointer;padding:0}
+.day[aria-pressed="true"]{background:rgba(139,92,246,.28);border-color:#a78bfa;color:#e9e3ff}
+.qh input[type=time]{width:auto;padding:5px 6px;color-scheme:dark}
+.qh .to{font-size:11px;color:var(--dim)}
+.qh .qdel{margin-left:auto;border:1px solid rgba(248,113,113,.35);background:none;color:var(--rd);width:28px;height:26px;cursor:pointer;font:inherit}
+.qempty{font-size:12px;color:var(--dim);padding:8px 0}
+#b-quiet[aria-pressed="true"]{border-color:#a78bfa;color:#e9e3ff;background:rgba(139,92,246,.2);box-shadow:0 0 14px rgba(139,92,246,.35)}
+.qbadge{display:none;margin-top:8px;font-size:10px;letter-spacing:.16em;color:#c4b5fd;border:1px solid rgba(167,139,250,.45);padding:3px 8px}
+.quiet .qbadge{display:inline-block}
+@media(max-width:560px){.field{grid-template-columns:minmax(0,1fr);gap:4px}.field label,.flabel{padding-top:0}}
+@media(prefers-reduced-motion:reduce){.sw i{transition:none}}
 /* Wake-up: a point of light expands into a sphere that reveals the dashboard */
 @property --r{syntax:"<length>";inherits:true;initial-value:0px}
 @keyframes jv-expand{from{--r:0px}to{--r:120vmax}}
@@ -181,6 +222,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
     <button class="tab" data-view="sched"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>SCHEDULE</button>
     <button class="tab" data-view="notes"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>REMINDERS</button>
     <button class="tab" data-view="mem"><i data-lucide="brain" class="w-4 h-4"></i>MEMORY</button>
+    <button class="tab" data-view="set"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>SETTINGS</button>
   </nav>
   <div class="text-right"><div class="flex items-center gap-2 justify-end"><span class="w-2 h-2 rounded-full bg-green-400" style="box-shadow:0 0 8px #4ade80"></span><span id="clock" class="text-xs text-cyan-100">--:--:--</span></div><div id="link" class="micro">LINK // CONNECTING</div></div>
 </header>
@@ -228,6 +270,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
       <button id="core" class="core holo" aria-label="Toggle voice listening"><canvas id="holo"></canvas></button>
       <div id="state" class="font-orb text-sm tracking-[.24em]" aria-live="polite">STANDBY</div>
       <div id="hint" class="micro mt-1">TAP THE EYE TO SPEAK // SAY "BYE" TO EXIT</div>
+      <div class="qbadge" id="qbadge">QUIET MODE // TYPE BELOW</div>
       <div id="heard" class="mt-4 text-xs text-cyan-100 text-center max-w-md break-words min-h-[1rem]"></div>
       <div id="reply" class="mt-1 text-xs text-slate-400 text-center max-w-md break-words min-h-[1rem] max-h-24 overflow-y-auto"></div>
       <form id="ask" class="ask"><input id="askIn" type="text" autocomplete="off" placeholder="Type to __NAME__ instead of speaking..." aria-label="Type a message to __NAME__"><button class="btn" type="submit">SEND</button></form>
@@ -235,7 +278,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
     <div class="glass p-3 flex flex-wrap justify-center gap-2">
       <button class="btn" id="b-stop"><i data-lucide="square" class="w-4 h-4"></i>STOP</button>
       <button class="btn" id="b-call"><i data-lucide="phone" class="w-4 h-4"></i>CALL</button>
-      <button class="btn" id="b-diag"><i data-lucide="activity" class="w-4 h-4"></i>DIAGNOSTICS</button>
+      <button class="btn" id="b-quiet" aria-pressed="false" title="Quiet mode: no listening, text-only replies, silent reminders"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span id="qLabel">QUIET</span></button>
       <button class="btn danger" id="b-off"><i data-lucide="power" class="w-4 h-4"></i>SHUT DOWN</button>
     </div>
   </div>
@@ -311,6 +354,69 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
     <div id="memRows"></div>
   </div>
 </section>
+<section id="v-set" class="hidden p-3">
+  <div class="glass">
+    <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/15">
+      <div><div class="font-orb tracking-[.2em] text-cyan-300">SETTINGS</div><div class="micro" id="setFile">CONFIG_STORE // 0xE0</div></div>
+      <div class="micro" id="setLoad">LOADING...</div>
+    </div>
+    <div class="setgrid p-3">
+
+      <form class="scard" id="sc-general" data-card="general" novalidate>
+        <div class="shead"><span class="sh-t">GENERAL</span><span class="micro">IDENTITY // 0xE1</span></div>
+        <div class="field"><label for="s-name">Assistant name</label>
+          <div><input class="in" id="s-name" maxlength="24" autocomplete="off" spellcheck="false"><small>Also the wake phrase: "<span id="s-wake">Iris</span> wake up".</small></div></div>
+        <div class="field"><label for="s-addr">How she addresses you</label>
+          <div><input class="in" id="s-addr" maxlength="30" autocomplete="off" placeholder="leave empty to just talk"><small>Used now and then, like "Done, sir." Your name works too.</small></div></div>
+        <div class="field"><label for="s-place">Home town</label>
+          <div><input class="in" id="s-place" maxlength="60" autocomplete="off" placeholder="e.g. Baden, PA"><small>For "what's the weather?" without naming a town. Checked with the weather service when you save.</small></div></div>
+        <div class="field"><span class="flabel" id="l-auto">Listen when the window opens</span>
+          <div><button type="button" class="sw" id="s-auto" role="switch" aria-checked="false" aria-labelledby="l-auto"><i></i></button><small>Greets you, then starts listening. Off: tap the eye when you want her.</small></div></div>
+        <div class="sfoot"><span class="sstat" id="st-general" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
+      </form>
+
+      <form class="scard" id="sc-voice" data-card="voice" novalidate>
+        <div class="shead"><span class="sh-t">VOICE</span><span class="micro">OUTPUT // 0xE2</span></div>
+        <div class="field"><label for="s-voice">Voice</label>
+          <div><select class="in" id="s-voice"></select><small id="s-voice-note">The voices installed on this computer.</small></div></div>
+        <div class="field"><span class="flabel">Hear it</span>
+          <div><button type="button" class="btn" id="s-preview"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>PREVIEW</button>
+          <small>Better voices: System Settings &gt; Accessibility &gt; Spoken Content &gt; System Voice &gt; Manage Voices. Then reopen this tab.</small></div></div>
+        <div class="sfoot"><span class="sstat" id="st-voice" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
+      </form>
+
+      <form class="scard" id="sc-quiet" data-card="quiet" novalidate>
+        <div class="shead"><span class="sh-t">QUIET MODE</span><span class="micro">SILENT_OPS // 0xE3</span></div>
+        <p class="sdesc">While quiet: the microphone stays off, you type instead, replies appear as text only, and reminders and timers arrive as silent notifications.</p>
+        <div class="field"><span class="flabel" id="l-quiet">Quiet now</span>
+          <div><button type="button" class="sw" id="s-quiet" role="switch" aria-checked="false" aria-labelledby="l-quiet"><i></i></button><small id="s-quiet-note">Same as the QUIET button on the Control Center.</small></div></div>
+        <div class="flabel" style="padding-top:12px">Quiet hours</div>
+        <small style="display:block;margin-bottom:6px">Quiet turns on by itself at these times, like during school. A window can cross midnight (22:00 to 07:00).</small>
+        <div id="qhList"></div>
+        <button type="button" class="btn" id="qhAdd" style="margin-top:8px">+ ADD QUIET HOURS</button>
+        <div class="sfoot"><span class="sstat" id="st-quiet" role="status"></span><button class="btn solid" type="submit">SAVE QUIET HOURS</button></div>
+      </form>
+
+      <form class="scard" id="sc-model" data-card="model" novalidate>
+        <div class="shead"><span class="sh-t">MODEL &amp; KEYS</span><span class="micro">ENGINE // 0xE4</span></div>
+        <div class="field"><label for="s-model">Model</label>
+          <div><select class="in" id="s-model"></select><small id="s-model-note">Models installed in Ollama. Only ones that can use tools can be picked.</small></div></div>
+        <div class="field"><label for="s-key">Web search key</label>
+          <div><input class="in" id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-..."><small id="s-key-note">Free at tavily.com. Without a key everything works except web search.</small>
+          <button type="button" class="linkbtn" id="s-key-del" hidden>Remove saved key</button></div></div>
+        <div class="sfoot"><span class="sstat" id="st-model" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
+      </form>
+
+      <div class="scard wide">
+        <div class="shead"><span class="sh-t">DIAGNOSTICS</span><span class="micro">SELF_CHECK // 0xD1</span></div>
+        <p class="sdesc">Checks Ollama, the model and how fast it answers, memory search, the microphone, the voice, the internet, the web search key, your data files and disk space.</p>
+        <div class="sfoot"><span class="sstat"></span><button type="button" class="btn" id="b-diag"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>RUN DIAGNOSTICS</button></div>
+      </div>
+
+    </div>
+    <div class="px-4 pb-4 micro" id="setWhere">SAVED IN settings.json IN YOUR DATA FOLDER // NEVER UPLOADED</div>
+  </div>
+</section>
 </main>
 <div class="micro text-center pb-4">SANDBOX LOCKED // ALL WRITES REQUIRE CONFIRMATION</div>
 </div>
@@ -361,7 +467,8 @@ const ST={
   listening:{hue:152,spin:.55,dil:.43,glow:.62,swirl:0},
   thinking:{hue:262,spin:1.9,dil:.22,glow:.55,swirl:1},
   speaking:{hue:40,spin:.75,dil:.33,glow:.85,swirl:0},
-  confirm:{hue:4,spin:.12,dil:.38,glow:.70,swirl:0}};
+  confirm:{hue:4,spin:.12,dil:.38,glow:.70,swirl:0},
+  quiet:{hue:258,spin:.1,dil:.24,glow:.2,swirl:0}};
 let state='idle';const cur={...ST.idle};let lv=.1,swirlAcc=0,spinAcc=0,last=0;
 const n1=x=>(Math.sin(x*1.7)+Math.sin(x*3.1+1.3)+Math.sin(x*7.3+.5))/3;
 function target(t){
@@ -457,7 +564,7 @@ return{set(s){if(ST[s]){state=s;if(reduce)still()}}};
 })();
 </script>
 <script>
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const vis=(e,on)=>{e.classList.toggle('hidden',!on);e.classList.toggle('flex',on)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col={FILES:'#22d3ee',RUN:'#8b5cf6',WEB:'#fbbf24',MEMORY:'#f472b6',VOICE:'#4ade80'};
@@ -485,7 +592,8 @@ function renderLog(){
   const list=logs.filter(l=>(filter==='ALL'||l.cat===filter)&&(!q||(l.tool+l.d+l.r).toLowerCase().includes(q)));
   $('#rows').innerHTML=list.length?list.map(l=>`<div class="lrow"><span style="color:var(--dim)">${esc(l.t)}</span><span><span class="dot" style="background:${col[l.cat]||'#22d3ee'}"></span>${esc(l.tool)}</span><span class="d">${esc(l.d)}</span><span style="color:${rc(l.r)}">${esc(l.r)}</span></div>`).join(''):'<div class="p-6 text-center text-slate-500">Nothing logged yet. Say something to __NAME__, or clear the filter.</div>';
 }
-function setState(s){if(!S[s])return;cur=s;if(window.holo)holo.set(s);const l=$('#state');l.textContent=S[s].l;l.style.color=S[s].c;l.style.textShadow='0 0 14px '+S[s].c;$('#hint').textContent=S[s].h}
+function setState(s){if(!S[s])return;cur=s;const q=s==='idle'&&quietState.on,d=q?{l:'QUIET',c:'#c4b5fd',h:'MICROPHONE OFF // TYPE IN THE BOX BELOW'}:S[s];
+  if(window.holo)holo.set(q?'quiet':s);const l=$('#state');l.textContent=d.l;l.style.color=d.c;l.style.textShadow='0 0 14px '+d.c;$('#hint').textContent=d.h}
 
 function showConfirm(m){
   askId=m.id;pending=m.pending??1;paint();const del=m.action==='delete'||m.action==='forget';
@@ -571,7 +679,7 @@ function paintTimers(){const now=Date.now()/1000,p=n=>String(n).padStart(2,'0'),
   $('#timerCount').textContent=live.length?live.length+' RUNNING':'';
   $('#timerBox').innerHTML=live.length?live.map(t=>{const s=Math.max(0,Math.round(t.ends-now)),h=Math.floor(s/3600);
     return `<div class="tmr"><span>${esc(t.name)}</span><b>${h?h+':':''}${p(Math.floor(s%3600/60))}:${p(s%60)}</b></div>`}).join(''):'<div class="row"><span style="color:var(--dim)">No timers running. Say "set a 10 minute timer"</span></div>'}
-function pulse(m){timerList=m.timers||[];paintTimers();
+function pulse(m){timerList=m.timers||[];paintTimers();if(m.quiet&&(m.quiet.on!==quietState.on||m.quiet.until!==quietState.until))applyQuiet(m.quiet);
   if(m.cpu!=null){$('#meters').classList.remove('hidden');for(const [k,v] of [['Cpu',m.cpu],['Mem',m.mem]]){const n=Math.round(v);$('#m'+k).style.width=n+'%';$('#v'+k).textContent=n+'%'}}}
 let dgNames=[],dgRes={},dgReport='';
 function diag(m){
@@ -595,13 +703,15 @@ function on(m){
       $('#model').textContent=m.model;$('#iter').textContent=m.iteration;$('#sbx').textContent=m.sandbox;$('#files').textContent=m.files;
       calls=m.calls;counts=m.counts;pending=m.pending;logs=m.logs;started=m.started;setMem(m.memory);
       if(m.latency_ms)$('#lat').textContent=m.latency_ms+' ms';
-      setState(m.state);paint();renderLog();break;
+      if(m.quiet)applyQuiet(m.quiet);setState(m.state);paint();renderLog();break;
     case 'state':setState(m.state);break;
     case 'log':logs.unshift(m.entry);calls=m.calls;counts=m.counts;$('#files').textContent=m.files;setMem(m.memory);paint();renderLog();break;
     case 'memories':renderMem(m);break;
     case 'schedule':if(!m.error)renderHome(m);renderSched(m);break;
     case 'pulse':pulse(m);break;
     case 'diag':diag(m);break;
+    case 'settings':renderSettings(m);break;
+    case 'settings_saved':settingsSaved(m);break;
     case 'notes':renderNotes(m);break;
     case 'heard':$('#heard').textContent='YOU // '+m.text;$('#reply').textContent='';break;
     case 'reply':$('#reply').textContent='__NAME_UP__ // '+m.text;if(m.latency_ms)$('#lat').textContent=m.latency_ms+' ms';break;
@@ -624,6 +734,8 @@ $$('[data-view]').forEach(b=>b.onclick=()=>{
   $('#v-mem').classList.toggle('hidden',b.dataset.view!=='mem');
   $('#v-sched').classList.toggle('hidden',b.dataset.view!=='sched');
   $('#v-notes').classList.toggle('hidden',b.dataset.view!=='notes');
+  $('#v-set').classList.toggle('hidden',b.dataset.view!=='set');
+  if(b.dataset.view==='set'){$('#setLoad').textContent='LOADING...';send({type:'get_settings'})}
   if(b.dataset.view==='sched')send({type:'list_schedule',start:schedStart});
   if(b.dataset.view==='mem')send({type:'list_memories'});
   if(b.dataset.view==='notes')send({type:'list_notes'});
@@ -655,6 +767,65 @@ setInterval(paintTimers,1000);setInterval(()=>{if(lastSched)renderHome(lastSched
 setInterval(()=>{const up=Math.max(0,Math.floor(Date.now()/1000-started)),p=n=>String(n).padStart(2,'0');$('#up').textContent=`${p(Math.floor(up/3600))}:${p(Math.floor(up%3600/60))}:${p(up%60)}`;$('#clock').textContent=new Date().toLocaleTimeString('en-GB')},1000);
 $('#clock').textContent=new Date().toLocaleTimeString('en-GB');paint();renderLog();
 try{lucide.createIcons()}catch(e){}
+/* ---- V0.9: SETTINGS tab + quiet mode ---- */
+let setData=null,setCard='',quietState={on:false,why:'',until:''};
+const DAYS=['MO','TU','WE','TH','FR','SA','SU'],DAYL={MO:'M',TU:'T',WE:'W',TH:'T',FR:'F',SA:'S',SU:'S'},DAYN={MO:'Monday',TU:'Tuesday',WE:'Wednesday',TH:'Thursday',FR:'Friday',SA:'Saturday',SU:'Sunday'};
+function swSet(el,on){el.setAttribute('aria-checked',on?'true':'false')}
+function swOn(el){return el.getAttribute('aria-checked')==='true'}
+function stat(card,text,kind){const s=$('#st-'+card);if(!s)return;s.textContent=text||'';s.className='sstat'+(kind?' '+kind:'')}
+function qhRow(w){const d=document.createElement('div');d.className='qh';
+  d.innerHTML=`<div class="days" role="group" aria-label="Days">${DAYS.map(k=>`<button type="button" class="day" data-d="${k}" aria-pressed="${w.days.includes(k)}" aria-label="${DAYN[k]}">${DAYL[k]}</button>`).join('')}</div>
+  <input class="in" type="time" value="${esc(w.start)}" aria-label="Quiet from"><span class="to">to</span><input class="in" type="time" value="${esc(w.end)}" aria-label="Quiet until">
+  <button type="button" class="qdel" aria-label="Remove these quiet hours">&#10005;</button>`;return d}
+function qhPaint(list){const box=$('#qhList');box.innerHTML='';
+  if(!list.length){box.innerHTML='<div class="qempty">No quiet hours yet. Quiet mode only turns on with the switch.</div>';return}
+  list.forEach(w=>box.appendChild(qhRow(w)))}
+function qhRead(){return $$('#qhList .qh').map(r=>({days:$$('.day',r).filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.d),start:$$('input',r)[0].value,end:$$('input',r)[1].value}))}
+function renderSettings(m){setData=m;const v=m.values;$('#setLoad').textContent='LOADED';
+  $('#s-name').value=v.name;$('#s-wake').textContent=v.name;$('#s-addr').value=v.user_address;$('#s-place').value=v.home_place;swSet($('#s-auto'),v.auto_listen);
+  const vs=m.voices||[],vsel=$('#s-voice');
+  vsel.innerHTML=`<option value="">Automatic (${esc(m.voice_in_use||'system voice')})</option>`+vs.map(n=>`<option${n===v.voice?' selected':''}>${esc(n)}</option>`).join('');
+  if(v.voice&&!vs.includes(v.voice))vsel.insertAdjacentHTML('beforeend',`<option selected>${esc(v.voice)}</option>`);
+  $('#s-voice-note').textContent=vs.length?vs.length+' voices installed on this computer.':'This computer did not list its voices; the automatic choice is used.';
+  const ms=m.models||[],msel=$('#s-model'),envm=m.env_model;
+  msel.innerHTML=`<option value="">Default (${esc(envm)})</option>`+ms.map(x=>`<option value="${esc(x.name)}"${x.name===v.model?' selected':''}${x.tools===false?' disabled':''}>${esc(x.name)}${x.tools===false?'  (cannot use tools)':x.vision?'  (tools + vision)':''}</option>`).join('');
+  if(v.model&&!ms.some(x=>x.name===v.model))msel.insertAdjacentHTML('beforeend',`<option value="${esc(v.model)}" selected>${esc(v.model)} (not found)</option>`);
+  $('#s-model-note').textContent=ms.length?`In use: ${m.model_in_use}. Only models that can use tools can be picked.`:'Ollama is not running, so the installed models cannot be listed. Start Ollama and reopen this tab.';
+  const k=m.key;$('#s-key').value='';
+  $('#s-key').placeholder=k.saved?'saved key ending in '+k.ends:k.from_env?'from .env, ending in '+k.ends:'tvly-...';
+  $('#s-key-note').textContent=k.saved?'A key is saved. Type a new one to replace it.':k.from_env?'Using the key from your .env file. A key saved here replaces it.':'Free at tavily.com. Without a key everything works except web search.';
+  $('#s-key-del').hidden=!k.saved;
+  swSet($('#s-quiet'),v.quiet_on);qhPaint(v.quiet_hours);applyQuiet(m.quiet);
+  $('#setWhere').textContent='SAVED IN '+m.file+' // NEVER UPLOADED';
+}
+function saveCard(card,changes){setCard=card;stat(card,'Saving...');send({type:'save_settings',changes})}
+function settingsSaved(m){const card=setCard||'general';
+  if(!m.ok){stat(card,m.error,'err');return}
+  stat(card,m.notes&&m.notes.length?m.notes.join(' '):'Saved.',m.notes&&m.notes.length?'note':'ok');
+  if((m.changed||[]).includes('name'))setTimeout(()=>location.reload(),2200);
+}
+function applyQuiet(q){if(!q)return;quietState=q;const b=$('#b-quiet');
+  document.body.classList.toggle('quiet',q.on);b.setAttribute('aria-pressed',q.on?'true':'false');
+  $('#qLabel').textContent=q.on?'QUIET ON':'QUIET';
+  $('#qbadge').textContent=q.why==='hours'?'QUIET HOURS // UNTIL '+q.until:'QUIET MODE // TYPE BELOW';
+  if(setData)$('#s-quiet-note').textContent=q.on&&q.why==='hours'?`Quiet hours are on until ${q.until}. The switch can't end them early; change the hours below.`:'Same as the QUIET button on the Control Center.';
+  setState(cur);
+}
+$('#sc-general').addEventListener('submit',e=>{e.preventDefault();saveCard('general',{name:$('#s-name').value,user_address:$('#s-addr').value,home_place:$('#s-place').value,auto_listen:swOn($('#s-auto'))})});
+$('#s-name').addEventListener('input',()=>{$('#s-wake').textContent=$('#s-name').value.trim()||'?'});
+$('#s-auto').onclick=()=>swSet($('#s-auto'),!swOn($('#s-auto')));
+$('#sc-voice').addEventListener('submit',e=>{e.preventDefault();saveCard('voice',{voice:$('#s-voice').value})});
+$('#s-preview').onclick=()=>{send({type:'preview_voice',voice:$('#s-voice').value});stat('voice','Playing a sample...')};
+$('#sc-model').addEventListener('submit',e=>{e.preventDefault();const ch={model:$('#s-model').value},k=$('#s-key').value.trim();if(k)ch.tavily_key=k;saveCard('model',ch)});
+$('#s-key-del').onclick=()=>saveCard('model',{tavily_key:''});
+$('#s-quiet').onclick=()=>{const on=!swOn($('#s-quiet'));swSet($('#s-quiet'),on);setCard='quiet';send({type:'set_quiet',on})};
+$('#qhAdd').onclick=()=>{const list=qhRead();if(list.length>=6){stat('quiet','At most 6 quiet-hour windows.','err');return}
+  if(!list.length)$('#qhList').innerHTML='';$('#qhList').appendChild(qhRow({days:['MO','TU','WE','TH','FR'],start:'08:00',end:'15:00'}));stat('quiet','Not saved yet.','note')};
+$('#qhList').addEventListener('click',e=>{const d=e.target.closest('.day');if(d){d.setAttribute('aria-pressed',d.getAttribute('aria-pressed')==='true'?'false':'true');stat('quiet','Not saved yet.','note');return}
+  const x=e.target.closest('.qdel');if(x){x.closest('.qh').remove();if(!$$('#qhList .qh').length)qhPaint([]);stat('quiet','Not saved yet.','note')}});
+$('#qhList').addEventListener('change',()=>stat('quiet','Not saved yet.','note'));
+$('#sc-quiet').addEventListener('submit',e=>{e.preventDefault();saveCard('quiet',{quiet_hours:qhRead()})});
+$('#b-quiet').onclick=()=>{if(quietState.on&&quietState.why==='hours'){toast(`Quiet hours run until ${quietState.until}. Change them in SETTINGS.`);return}setCard='quiet';send({type:'set_quiet',on:!quietState.on})};
 connect();
 </script>
 <script>

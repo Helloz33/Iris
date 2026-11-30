@@ -39,3 +39,16 @@ with TestClient(S.app) as c:
     except Exception:
         pass
 print("PASS app")
+
+# Window choice (App.py): flags win over IRIS_WINDOW; anything unknown means the native window.
+import os
+import App
+assert App.window_mode(["--app"]) == "app" and App.window_mode(["--browser"]) == "browser"
+os.environ["IRIS_WINDOW"] = "app"
+assert App.window_mode([]) == "app" and App.window_mode(["--native"]) == "native"
+os.environ["IRIS_WINDOW"] = "nonsense"
+assert App.window_mode([]) == "native"
+os.environ.pop("IRIS_WINDOW")
+cmd = App.app_window_command("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+assert cmd[1] == f"--app={App.URL}" and any(c.startswith("--user-data-dir=") and c.endswith(".window") for c in cmd)
+print("PASS app window")

@@ -3,7 +3,8 @@
 Used in two places, so reminders work whether or not the app's window is open:
   * the app (Server.py) starts it and speaks through its own voice;
   * Wake.py starts it too (from Tools import reminders), but it stays quiet while the app
-    is running (the app handles reminders then) and otherwise sends a macOS notification and speaks.
+    is running (the app handles reminders then) and otherwise sends a macOS notification and speaks
+    (only the notification in quiet mode).
 
 The rules (which events, quiet hours, lead time) live in Schedule/alerts.py: due_reminders().
 Which reminders were already given is remembered in Schedule_data/reminders_sent.json, so a
@@ -97,9 +98,18 @@ def app_running() -> bool:
     return system.app_running("App.py")
 
 
+def quiet_mode() -> bool:
+    """Is quiet mode on (the QUIET switch or quiet hours, see Settings.py)?"""
+    try:
+        import Settings
+        return Settings.quiet_now()[0]
+    except Exception:
+        return False
+
+
 def _standalone_deliver(item: dict) -> None:
     notify(item["text"])
-    if not item["quiet"]:
+    if not item["quiet"] and not quiet_mode():
         say(item["text"])
 
 

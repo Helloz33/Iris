@@ -57,10 +57,22 @@ def _dur_minutes(t: str) -> int | None:
     return int(n * (1 if "min" in w else 60))
 
 
+_REMOVE_LEAD = re.compile(r"^\W*(?:(?:hey|ok|okay|so|please|iris|jarvis|can\s+you|could\s+you|would\s+you|"
+                          r"i\s+want\s+to|i\s+need\s+to|let'?s|go\s+ahead\s+and)[\s,]+)*"
+                          r"(remove|delete|cancel|clear|drop|erase|get\s+rid\s+of|take\s+(?:off|out|away))\b", re.I)
+
+
+def is_removal(text: str) -> bool:
+    """'remove the time block from 6pm - 7pm' is a removal, even though it says 'block' and 'from 6 to 7'."""
+    return bool(_REMOVE_LEAD.search(" ".join(str(text).split())))
+
+
 def parse_add_request(text: str, previous: str = "") -> dict | None:
     """Turn 'add an hour of physics at 2 pm today' into add_event arguments, or None
     if the sentence is not a clear add request. previous = the user's message before this one,
     used when the intent and the details were said in separate sentences."""
+    if is_removal(text):
+        return None
     for raw in (text, f"{previous} {text}".strip() if previous else ""):
         if not raw:
             continue
@@ -109,7 +121,15 @@ def parse_add_request(text: str, previous: str = "") -> dict | None:
         after = t[cut.end():]
         verbs = list(_INTENT.finditer(before))
         title_src = before[verbs[-1].end():] if verbs else before
-        if not re.sub(r"[^a-z]", "", _DUR.sub("", title_src).lower().replace("jarvis", "").replace("iris", "")):
+
+        def empty(src: str) -> bool:
+            return not re.sub(r"[^a-z]", "", _DUR.sub("", src).lower().replace("jarvis", "").replace("iris", ""))
+
+        def no_words(src: str) -> bool:
+            return all(w.lower() in _FILL for w in re.findall(r"[A-Za-z][A-Za-z'+&-]*", _DUR.sub(" ", src)))
+        if no_words(title_src) and len(verbs) > 1 and not no_words(before[verbs[0].end():verbs[-1].end()]):
+            title_src = before[verbs[0].end():]          # "add a time block from 6 to 7": 'block' is the name
+        if empty(title_src):
             title_src = after
         title_src = _DUR.sub(" ", title_src)
         day = _DAYWORD.search(t)
@@ -125,6 +145,8 @@ def parse_add_request(text: str, previous: str = "") -> dict | None:
             continue
         title = " ".join(words)
         title = title[0].upper() + title[1:]
+        if title.lower() in ("time", "off time", "off", "some time"):
+            title = "Blocked time"                       # "block off time from 6 to 7"
         dayword = day.group(1).lower().replace("tonight", "today") if day else "today"
         dayword = re.sub(r"^(on|this|next) ", "", dayword)
         return {"title": title, "start": _hhmm(start), "end": _hhmm(end), "date": dayword}
@@ -428,10 +450,65 @@ def parse_place_request(text: str) -> dict | None:
     return args
 
 
+_REMOVE_FILL = _FILL | {"remove", "delete", "cancel", "clear", "drop", "erase", "get", "rid", "take", "off", "out", "away",
+                        "event", "events", "item", "thing", "entry", "slot", "anything", "everything", "whatever",
+                        "is", "was", "i", "have", "had", "there", "want", "need", "lets", "let's", "go", "ahead",
+                        "would", "every", "week", "weeks", "for", "good", "permanently", "forever", "all", "until",
+                        "till", "through", "am", "pm", "a.m", "p.m", "today", "tonight", "tomorrow"}
+_EVERY_WEEK = re.compile(r"\b(?:every\s+week|each\s+week|for\s+good|permanently|forever|all\s+weeks?|every\s+time)\b", re.I)
+
+
+def parse_remove_event(text: str) -> dict | None:
+    """'remove the time block from 6pm - 7pm' / 'delete Time from my schedule' / 'cancel the 6 pm thing tomorrow'
+    -> {"name": "time block", "start": 1080, "end": 1140, "day": "today", "every_week": False}.
+    start/end are minutes (None when no time was said). None when it is not a single-event removal."""
+    t = " ".join(str(text).replace(",", " ").split())
+    if not is_removal(t) or _QUESTION.search(t):
+        return None
+    t = re.sub(r"\b(?:from|off|out\s+of|in|on)?\s*(?:the|my|our)\s+(?:schedule|calendar|day|plans?)\b", " ", t, flags=re.I)
+    start = end = None
+    span = _RANGE.search(t)
+    if span:
+        h1, m1, a1, h2, m2, a2 = span.groups()
+        if a1 or a2:
+            start, end = _clock(h1, m1, a1 or a2), _clock(h2, m2, a2 or a1)
+            if end <= start and not a1:
+                start -= 12 * 60 if start >= 12 * 60 else 0
+        else:
+            start, end = _clock(h1, m1, None), _clock(h2, m2, None)
+            if end <= start:
+                end += 12 * 60 if end < 12 * 60 else 0
+        cut = span
+    else:
+        at = None
+        for at in _AT.finditer(t):
+            pass
+        cut = at
+        if at:
+            g = at.groups()
+            h, m, mer = (g[0], g[1], g[2]) if g[0] else (g[3], g[4], g[5])
+            start = _clock(h, m, mer)
+    day = _DAYWORD.search(t)
+    rest = t if cut is None else t[:cut.start()] + " " + t[cut.end():]
+    rest = _DAYWORD.sub(" ", rest)
+    rest = _EVERY_WEEK.sub(" ", rest)
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z'+&-]*", rest) if w.lower() not in _REMOVE_FILL]
+    if not words and start is None:
+        return None
+    if len(words) > 6:
+        return None
+    dayword = day.group(1).lower().replace("tonight", "today") if day else "today"
+    dayword = re.sub(r"^(on|this|next) ", "", dayword)
+    return {"name": " ".join(words).lower(), "start": start, "end": end, "day": dayword,
+            "every_week": bool(_EVERY_WEEK.search(t))}
+
+
 def sounds_like_add(text: str) -> bool:
     """An add request with numbers in it that parse_add_request could not read
     (e.g. speech recognition turned 6:40 into '6: 4')."""
     t = " ".join(text.split())
+    if is_removal(t):
+        return False
     return bool(_INTENT.search(t)) and bool(re.search(r"\d", t)) and not _QUESTION.search(t) \
         and not re.search(r"\b(homework|hw)\b", t, re.I)
 

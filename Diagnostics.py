@@ -53,11 +53,11 @@ def check_model() -> dict:
         info = ollama.show(model)
     except Exception:
         return _result("model", "Model", "fail", f"{model} is not installed.",
-                       f"Run: ollama pull {model}   (or set IRIS_MODEL in .env to a model you have)")
+                       f"Run: ollama pull {model}   (or pick a model you have in SETTINGS > Model)")
     caps = list(getattr(info, "capabilities", None) or [])
     if caps and "tools" not in caps:
         return _result("model", "Model", "fail", f"{model} is installed but does not support tools.",
-                       "Pick a model that lists 'tools' under Capabilities in: ollama show <model>")
+                       "Pick another model in SETTINGS > Model (only models that can use tools are offered).")
     extra = " Tools: yes." + (" Vision: yes." if "vision" in caps else " Vision: no." if caps else "")
     return _result("model", "Model", "ok", f"{model} is installed.{extra if caps else ''}")
 
@@ -79,7 +79,7 @@ def check_reply() -> dict:
     if seconds > SLOW_REPLY_SECONDS:
         return _result("reply", "Model answers", "warn", f"Answered in {seconds:.1f} s. That is slow.",
                        "The first answer after starting is slower (the model is loading). If it stays slow, "
-                       "close heavy apps or use a smaller model (IRIS_MODEL in .env).")
+                       "close heavy apps or pick a smaller model in SETTINGS > Model.")
     return _result("reply", "Model answers", "ok", f"Answered in {seconds:.1f} s.")
 
 
@@ -164,7 +164,7 @@ def check_search_key() -> dict:
     if (os.getenv("TAVILY_API_KEY") or "").strip():
         return _result("search", "Web search key", "ok", "A Tavily key is set. (The key itself is not tested here.)")
     return _result("search", "Web search key", "warn", "No Tavily key, so web search is off. Everything else works.",
-                   "Get a free key at tavily.com and put TAVILY_API_KEY=your-key in the .env file.")
+                   "Get a free key at tavily.com and paste it in SETTINGS > Model & keys.")
 
 
 def check_data() -> dict:
@@ -270,4 +270,5 @@ def report(results: list[dict], version: str = "") -> str:
 
 
 if __name__ == "__main__":            # python Diagnostics.py  -> the same checks in the Terminal
+    Config.load_saved()
     print(report(run(on_result=lambda r: print(f"  {r['status']:4}  {r['name']}"))))
