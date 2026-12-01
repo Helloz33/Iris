@@ -346,7 +346,34 @@ def phrase(result: str) -> str:
 def quick_reply(user_text: str) -> str | None:
     """The direct-path reply for this request, or None if the model should handle it."""
     return (_quick_quiet(user_text) or _quick_timer(user_text) or _quick_schedule(user_text)
-            or _quick_open(user_text) or _quick_weather(user_text))
+            or _quick_when(user_text)
+            or _quick_open(user_text) or _quick_weather(user_text) or _quick_screen(user_text))
+
+
+_WHEN = re.compile(
+    r"^(?:(?:hey|ok|okay|so|um|uh|iris|jarvis)[\s,]+)*when(?:'s|\s+is|\s+was|\s+are|\s+were|s)?\s+"
+    r"(?:(?:do|did)\s+i\s+have\s+)?(?:my|the|that|our)\s+(?P<name>[a-z0-9][a-z0-9 '&-]{0,40}?)"
+    r"(?:\s+(?:due|again|happening|scheduled|on))*\s*\??$", re.I)
+_SCHOOL_WORDS = re.compile(r"\b(?:test|exam|quiz|midterm|final|homework|assignment|essay|project|lab|report|"
+                           r"presentation|appointment|practice|game|meeting|class)s?\b", re.I)
+
+
+def _quick_when(user_text: str) -> str | None:
+    """'when's my quiz?', 'when is the bio test due?' -> from the tasks and the schedule (never the web)."""
+    found = _WHEN.match(" ".join(user_text.split()))
+    if not found:
+        return None
+    name = found.group("name").strip()
+    try:
+        answer = FUNCTIONS["when_is"](name)
+    except Exception:
+        return None
+    if answer:
+        return answer
+    if _SCHOOL_WORDS.search(name):
+        return (f"I don't see a {name} in your tasks or your schedule. "
+                f"Tell me when it is and I'll add it, for example: I have a {name} on Friday.")
+    return None
 
 
 _QUIET = re.compile(r"^(?:(?:please|ok|okay|hey|can you|could you)\s+)*(?:(turn|switch|put|go)\s+(?:on|into|to)\s+|start\s+|enter\s+|"
@@ -389,6 +416,19 @@ def _quick_weather(user_text: str) -> str | None:
     result = str(FUNCTIONS["get_weather"](place=parsed["place"], when=parsed["when"]))
     if result.startswith("Error: "):
         return result.removeprefix("Error: ").split(" Tell the user")[0].split(" Ask for")[0]
+    return result
+
+
+def _quick_screen(user_text: str) -> str | None:
+    """'what's on my screen?' / 'what does the error on my screen say?' -> the vision model, directly.
+    Screen text is outside content, so the turn is marked untrusted (no memory writes or links without a yes)."""
+    from Tools import mark_untrusted, screen
+    if not screen.is_screen_question(user_text):
+        return None
+    mark_untrusted()
+    result = str(FUNCTIONS["look_at_screen"](question=user_text))
+    if result.startswith("Error: "):
+        return result.removeprefix("Error: ").split(" Tell the user")[0]
     return result
 
 

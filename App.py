@@ -95,7 +95,14 @@ def app_window_command(exe: str) -> list[str]:
     process, so we can tell when its window is closed, and it never touches your normal tabs."""
     profile = paths.DATA_ROOT / ".window"
     cmd = [exe, f"--app={URL}", f"--user-data-dir={profile}", "--window-size=1440,900",
-           "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"]
+           "--no-first-run", "--no-default-browser-check",
+           # Lean: this window only ever shows Iris's own page, so it needs no extensions, sync, translate,
+           # background downloads or crash uploads. (One --disable-features flag: a second would replace it.)
+           "--disable-extensions", "--disable-sync", "--disable-default-apps", "--disable-background-networking",
+           "--disable-component-update", "--disable-component-extensions-with-background-pages",
+           "--disable-breakpad", "--no-pings", "--metrics-recording-only",
+           "--disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,"
+           "InterestFeedContentSuggestions,CalculateNativeWinOcclusion"]
     if FULLSCREEN:
         cmd.append("--start-fullscreen")
     return cmd

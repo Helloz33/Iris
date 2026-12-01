@@ -24,6 +24,7 @@ from .schedule_tools import (
     delete_event,
     list_notes,
     list_schedule,
+    when_is,
     list_timers,
     notes_view,
     place_event,
@@ -35,6 +36,8 @@ from .schedule_tools import (
 )
 
 from .opener import list_links, open_item, save_link
+
+from .screen import look_at_screen
 
 from .speech_to_text import listen
 
@@ -75,6 +78,7 @@ __all__ = [
     "get_time",
     "now_line",
     "list_schedule",
+    "when_is",
     "add_event",
     "update_event",
     "delete_event",
@@ -101,6 +105,7 @@ __all__ = [
     "open_item",
     "save_link",
     "list_links",
+    "look_at_screen",
     "listen",
     "speak",
     "set_confirm_handler",

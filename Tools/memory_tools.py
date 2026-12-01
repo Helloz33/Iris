@@ -12,7 +12,7 @@ from Memory import store
 from .filesystem import ask_permission
 
 # Tools whose output is NOT written by the user.
-UNTRUSTED_TOOLS = {"web_search", "read_file", "run_python"}
+UNTRUSTED_TOOLS = {"web_search", "read_file", "run_python", "look_at_screen"}
 
 _untrusted_this_turn = False
 

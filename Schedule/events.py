@@ -464,3 +464,32 @@ def clear_day(start_date: str, end_date: str = "", what: str = "") -> str:
     if moved:
         out += " " + moved
     return out
+
+
+def when_is(name: str, days_ahead: int = 60) -> str | None:
+    """'bio quiz' -> when it is: a task's deadline and/or the next matching events (not study sessions).
+    None if nothing in the tasks or the next days_ahead days matches."""
+    name = " ".join(str(name or "").split())
+    if not name:
+        return None
+    data = _load()
+    today, now_min = tasks._now()
+    found = []
+    for t in tasks._find(data, name):
+        found.append(f"{t['title']} is due {tasks._due_label(t, today)}")
+    for i in range(days_ahead + 1):
+        day = today + timedelta(days=i)
+        for ev in sorted((ev for ev in data["events"] if not ev.get("task") and _shows(data, ev, day)),
+                         key=lambda ev: _to_min(ev["start"])):
+            if i == 0 and _to_min(ev["end"]) <= now_min:
+                continue
+            if _name_matches(name, ev["title"]):
+                word = "today" if i == 0 else "tomorrow" if i == 1 else _pretty_day(day)
+                found.append(f"{ev['title']} is {word} at {_fmt(_to_min(ev['start']))}")
+                break
+        if len(found) >= 3:
+            break
+    if not found:
+        return None
+    return "; ".join(found[:3]) + "."
+

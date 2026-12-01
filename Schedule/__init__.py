@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from . import alerts, events, notes, parsers, permission, planner, rules, store, tasks, timeparse, timers, view
 from .alerts import due_reminders
-from .events import add_event, clear_day, delete_event, list_schedule, place_event, remove_described, update_event
+from .events import add_event, clear_day, delete_event, list_schedule, place_event, remove_described, update_event, when_is
 from .notes import add_note, clear_notes, complete_note, list_notes, notes_view, parse_note_request
 from .parsers import (
     find_rename_target,
@@ -45,7 +45,7 @@ from .timers import cancel_timer, list_timers, parse_timer_request, set_timer
 from .view import week_view
 
 __all__ = [
-    "list_schedule", "add_event", "update_event", "delete_event", "place_event", "clear_day",
+    "list_schedule", "when_is", "add_event", "update_event", "delete_event", "place_event", "clear_day",
     "set_goal", "plan_week", "adjust_homework", "set_day_off", "due_reminders", "week_view",
     "add_note", "list_notes", "complete_note", "clear_notes", "notes_view", "parse_note_request",
     "set_timer", "cancel_timer", "list_timers", "parse_timer_request",

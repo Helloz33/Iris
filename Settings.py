@@ -34,7 +34,10 @@ DEFAULTS = {
     "tavily_key": "",                  # "" = TAVILY_API_KEY from .env
     "quiet_on": False,                 # the QUIET switch
     "quiet_hours": [],                 # [{"days": ["MO", ...], "start": "08:00", "end": "15:00"}, ...]
+    "screen_on": False,                # screen awareness: may look at the screen when asked (Tools/screen.py)
+    "model_idle_minutes": Config.MODEL_IDLE_MINUTES,   # free the model's memory after this long idle; -1 = never
 }
+IDLE_CHOICES = [1, 5, 15, 30, 60, -1]
 _ENV_MODEL = Config.MODEL
 _ENV_TAVILY = os.getenv("TAVILY_API_KEY", "")
 
@@ -70,6 +73,7 @@ def _apply(values: dict) -> None:
     Config.HOME_PLACE = values["home_place"]
     Config.AUTO_LISTEN_ON_START = values["auto_listen"]
     Config.MODEL = values["model"] or _ENV_MODEL
+    Config.MODEL_IDLE_MINUTES = values["model_idle_minutes"]
     if Config.VOICE != values["voice"]:
         Config.VOICE = values["voice"]
         Config._voice = None                      # pick again on next use
@@ -156,7 +160,7 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
                     notes.append("The home town could not be checked right now (no internet?), so it was saved as typed.")
                 else:
                     notes.append(f"Home town found: {spot['name']}, {spot['region']}.".replace(", .", "."))
-        elif key in ("auto_listen", "quiet_on"):
+        elif key in ("auto_listen", "quiet_on", "screen_on"):
             if not isinstance(value, bool):
                 return {}, f"{key} must be on or off.", []
         elif key == "voice":
@@ -179,6 +183,9 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
             value = str(value).strip()
             if value and (len(value) < 10 or len(value) > 200 or re.search(r"\s", value)):
                 return {}, "That does not look like a Tavily key (it has no spaces and usually starts with tvly-).", []
+        elif key == "model_idle_minutes":
+            if isinstance(value, bool) or value not in IDLE_CHOICES:
+                return {}, "Pick one of the choices for freeing the model's memory.", []
         elif key == "quiet_hours":
             value, error = _clean_hours(value)
             if error:
@@ -212,6 +219,8 @@ def save(changes: dict) -> tuple[bool, str, list[str]]:
             return False, f"Settings could not be saved ({exc.strerror or exc}).", []
         _cache, _cache_mtime = {**DEFAULTS, **stored}, _mtime()
         _apply(_cache)
+    if clean.get("screen_on"):
+        notes.append(_screen_note())
     if "name" in clean:
         notes.append(f'The wake phrase is now "{Config.NAME} wake up". The window title changes the next time the app starts.')
     return True, "", notes
@@ -239,6 +248,17 @@ def quiet_now(now: datetime | None = None) -> tuple[bool, str, str]:
         elif (today in w["days"] and t >= start) or (yesterday in w["days"] and t < end):
             return True, "hours", w["end"]
     return False, "", ""
+
+
+def _screen_note() -> str:
+    from Tools import screen
+    if screen.has_permission() is False:
+        screen._ask_permission()
+        return ("Screen awareness is on. macOS also needs to allow it: System Settings > Privacy & Security > "
+                "Screen & System Audio Recording, turn on the app Iris runs in, then restart Iris.")
+    if screen.model_sees() is False:
+        return f"Screen awareness is on, but {Config.MODEL} can't read images. Pick a model marked tools + vision."
+    return "Screen awareness is on. I only look when you ask about your screen, and the picture is never saved."
 
 
 # --- what the tab shows -----------------------------------------------------------------------
@@ -272,6 +292,14 @@ def installed_models() -> list[dict]:
     return sorted(out, key=lambda m: m["name"])
 
 
+def _screen_status() -> dict:
+    try:
+        from Tools import screen, system
+        return {"supported": system.IS_MAC, "permission": screen.has_permission()}
+    except Exception:
+        return {"supported": False, "permission": None}
+
+
 def view(with_options: bool = True) -> dict:
     values = current()
     key = values.pop("tavily_key")
@@ -283,9 +311,11 @@ def view(with_options: bool = True) -> dict:
         "key": {"saved": bool(key), "from_env": bool(not key and _ENV_TAVILY),
                 "ends": key[-4:] if key else (_ENV_TAVILY[-4:] if _ENV_TAVILY else "")},
         "model_in_use": Config.MODEL,
+        "idle_choices": IDLE_CHOICES,
         "env_model": _ENV_MODEL,
         "voice_in_use": Config.voice(),
         "quiet": {"on": quiet, "why": why, "until": until},
+        "screen": _screen_status(),
         "file": str(_file()).replace(os.path.expanduser("~"), "~"),
     }
     if with_options:

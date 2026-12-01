@@ -18,6 +18,7 @@ from Schedule import (
     delete_event,
     list_notes,
     list_schedule,
+    when_is,
     list_timers,
     notes_view,
     place_event,
@@ -29,7 +30,7 @@ from Schedule import (
 )
 
 __all__ = [
-    "list_schedule", "add_event", "update_event", "delete_event", "place_event", "clear_day",
+    "list_schedule", "when_is", "add_event", "update_event", "delete_event", "place_event", "clear_day",
     "set_goal", "plan_week", "adjust_homework", "set_day_off",
     "add_note", "list_notes", "complete_note", "clear_notes", "notes_view",
     "set_timer", "cancel_timer", "list_timers",

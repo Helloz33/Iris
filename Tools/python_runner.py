@@ -3,7 +3,8 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from .filesystem import SANDBOX, safe_path
+from .filesystem import SANDBOX, UNTRUSTED_NOTE, ask_permission, preview, safe_path
+from .memory_tools import untrusted_now
 
 PYTHON_TIMEOUT_SECONDS = 10
 MAX_OUTPUT_CHARS = 4000
@@ -28,6 +29,18 @@ def run_python(path: str, args: list[str] | None = None, timeout: int | None = N
         args = args or []
         if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
             return "Error: args must be a list of strings."
+
+        # After outside content, a script could be doing what that content asked (send data away, delete
+        # things), so the user sees it and says yes first. A script in a clean turn runs as before.
+        if untrusted_now():
+            try:
+                code = target.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                code = "(could not show the script)"
+            shown_args = (" " + " ".join(args)) if args else ""
+            if not ask_permission("run", f"Test/{target.relative_to(SANDBOX)}{shown_args}",
+                                  UNTRUSTED_NOTE + "\n\n" + preview(code)):
+                return "Run cancelled by the user. Do not retry running the script."
 
         run_timeout = timeout or PYTHON_TIMEOUT_SECONDS
 

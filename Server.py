@@ -30,7 +30,7 @@ import paths
 from Schedule import notes as notes_tools
 from Schedule import timers, week_view
 from Tools import SANDBOX, listen, notes_view, reminders, set_confirm_handler, speak
-from Tools import system
+from Tools import screen, system
 
 try:
     import psutil                  # optional: CPU and memory bars in the UI
@@ -40,7 +40,7 @@ except ImportError:
 Config.load_saved()                # what was changed in the SETTINGS tab
 
 PORT = 8765
-ITERATION = "V0.9"
+ITERATION = "V0.9.1"
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -57,10 +57,11 @@ CATEGORY = {
     "edit_file": "FILES", "delete_file": "FILES",
     "run_python": "RUN", "web_search": "WEB", "get_time": "RUN",
     "remember": "MEMORY", "recall": "MEMORY", "forget": "MEMORY",
-    "list_schedule": "RUN", "add_event": "RUN", "place_event": "RUN", "clear_day": "RUN", "add_note": "RUN", "set_timer": "RUN", "cancel_timer": "RUN", "list_timers": "RUN", "list_notes": "RUN", "complete_note": "RUN", "clear_notes": "RUN", "update_event": "RUN",
+    "list_schedule": "RUN", "when_is": "RUN", "add_event": "RUN", "place_event": "RUN", "clear_day": "RUN", "add_note": "RUN", "set_timer": "RUN", "cancel_timer": "RUN", "list_timers": "RUN", "list_notes": "RUN", "complete_note": "RUN", "clear_notes": "RUN", "update_event": "RUN",
     "delete_event": "RUN", "set_goal": "RUN", "set_day_off": "RUN", "adjust_homework": "RUN", "plan_week": "RUN",
     "add_task": "RUN", "list_tasks": "RUN", "update_task": "RUN", "log_task_progress": "RUN", "delete_task": "RUN",
     "open_item": "RUN", "save_link": "RUN", "list_links": "RUN", "get_weather": "WEB",
+    "look_at_screen": "RUN",
 }
 TASK_CHECK_MINUTES = 10     # how often task plans are brought up to date (missed sessions are re-planned)
 PULSE_SECONDS = 2           # how often the UI gets running timers and CPU/memory use
@@ -115,6 +116,8 @@ def describe(name: str, kwargs: dict, result) -> str:
         return str(kwargs.get("what", ""))
     if name == "save_link":
         return str(kwargs.get("name", ""))
+    if name == "look_at_screen":
+        return "screen: " + str(kwargs.get("question", ""))[:80]
     if name == "list_links":
         return "saved links"
     if name in ("cancel_timer", "list_timers"):
@@ -183,6 +186,7 @@ class Hub:
             "model": Config.MODEL,
             "name": Config.NAME,
             "quiet": quiet_info(),
+            "screen": bool(Settings.current().get("screen_on")),
             "iteration": ITERATION,
             "sandbox": str(SANDBOX).replace(home, "~"),
             "files": self.file_count(),
@@ -345,7 +349,8 @@ def run_diagnostics() -> None:
 
 _SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home_place": "home town",
                   "auto_listen": "listen on start", "voice": "voice", "model": "model",
-                  "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours"}
+                  "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours",
+                  "screen_on": "screen awareness", "model_idle_minutes": "free model memory"}
 
 
 def save_settings(changes: dict) -> None:
@@ -361,6 +366,17 @@ def save_settings(changes: dict) -> None:
     hub.emit(hub.snapshot())
     hub.emit(pulse())
     hub.emit(Settings.view())
+
+
+def free_model() -> None:
+    """The "Free it now" button: unload the model; the next answer loads it again."""
+    import Llm
+    ok = Llm.free_model()
+    hub.emit({"type": "settings_saved", "ok": ok, "changed": [],
+              "error": "" if ok else "Ollama did not answer, so nothing was freed.",
+              "notes": ["Freed. The next answer takes a few seconds longer while the model loads."] if ok else []})
+    if ok:
+        hub.add_log("free_model", "RUN", Config.MODEL, "ok")
 
 
 def preview_voice(voice: str) -> None:
@@ -400,6 +416,7 @@ class Session:
         self.was_quiet = Settings.quiet_now()[0]
 
     def _new_sid(self) -> int:
+        Agent.cancel()                       # a turn still thinking for the old loop stops at its next step
         with self.lock:
             self.sid += 1
             return self.sid
@@ -669,6 +686,7 @@ async def lifespan(app: FastAPI):
     set_confirm_handler(confirm)
     Memory.set_event_handler(on_memory_event)
     Agent.set_status_handler(session.announce)
+    screen.set_look_handler(lambda: hub.emit({"type": "screen_look"}))   # the UI flashes its SCREEN badge
     reminders.start(deliver=session.remind)
     timers.start(deliver=session.timer_done)
     # A conversation the app never got to save (crash, force quit, closed window) is saved now.
@@ -736,6 +754,8 @@ def handle(msg: dict) -> None:
             threading.Thread(target=save_settings, args=(changes,), daemon=True).start()
     elif kind == "set_quiet":
         threading.Thread(target=save_settings, args=({"quiet_on": bool(msg.get("on"))},), daemon=True).start()
+    elif kind == "free_model":
+        threading.Thread(target=free_model, daemon=True).start()
     elif kind == "preview_voice":
         threading.Thread(target=preview_voice, args=(str(msg.get("voice", "")),), daemon=True).start()
     elif kind == "quit":

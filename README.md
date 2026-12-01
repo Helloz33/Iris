@@ -1,4 +1,4 @@
-# Iris V0.9 (formerly Jarvis)
+# Iris V0.9.1 (formerly Jarvis)
 
 A local, voice-first assistant built around Ollama, with a holographic control-center UI, a personality, long-term memory, a clock, a schedule you can talk to (with spoken reminders and a Reminders tab for "don't forget" notes), a "Iris wake up" wake word, tasks with deadlines that plan themselves, filesystem tools, a controlled Python runner, Tavily web search, and a permanent log book.
 
@@ -53,6 +53,7 @@ Iris/                      <- the folder can keep its old name; the assistant is
 │   ├── reminders.py         <- the background thread that announces reminders
 │   ├── system.py            <- everything that differs per operating system (voice, notifications, app check)
 │   ├── opener.py            <- open an app or a website, saved link nicknames
+│   ├── screen.py            <- screen awareness: answers questions about what is on your screen
 │   ├── python_runner.py
 │   ├── weather.py           <- live weather from Open-Meteo (no key needed)
 │   ├── web_search.py        <- Tavily search, with one quiet retry on a connection hiccup
@@ -77,10 +78,13 @@ Everything from V0.5 (memory, personality, clock, search), plus:
   - **General:** her name (the wake phrase follows it), how she addresses you ("sir", your name, or nothing), your home town for the weather, and whether she starts listening when the window opens.
   - **Voice:** any voice installed on your computer, with a PREVIEW button.
   - **Quiet mode:** the switch and your quiet hours (see below).
-  - **Model & keys:** pick from the models installed in Ollama (only ones that can use tools are offered) and paste your Tavily key for web search.
+  - **Screen:** the screen awareness switch (see below). Off until you turn it on.
+  - **Model & keys:** pick from the models installed in Ollama (only ones that can use tools are offered), paste your Tavily key for web search, and choose when the model's memory is freed (see below).
   - **Diagnostics:** the RUN DIAGNOSTICS button.
   Changes apply at once. They are saved in `settings.json` in your data folder; anything you never changed keeps following `Config.py` and `.env`.
 - **Quiet mode.** For class, the library or a sleeping house. Press QUIET under the eye (or say or type "quiet mode on"), or set quiet hours in SETTINGS, like Monday to Friday 07:30 to 14:30. While quiet: the microphone stays off and you type instead, replies appear as text only, and reminders and timers arrive as silent notifications. Quiet hours can cross midnight (22:00 to 07:00). The eye turns violet and says QUIET.
+- **Screen awareness.** Turn it on in SETTINGS > Screen, then ask "what's on my screen?", "what does this error say?" or "what am I looking at?". Iris takes one picture of your main screen only when you ask, shows it to the model on your computer, and throws it away: it is never saved or uploaded. While the switch is on, a gold SCREEN badge sits under the eye and pulses while she looks. Answers take about 15 to 20 seconds. She says "I can't tell" rather than guess at tiny text. She also jots down a few short notes of the important things she saw (dates, deadlines, numbers, names, errors, never passwords or codes), so follow-ups like "when was that quiz again?" or "what was due Monday on that page?" are answered in a few seconds without a new picture. The notes stay only in the current conversation: they are never written to disk, never put in long-term memory, and are gone when the conversation ends. macOS asks for Screen Recording permission the first time (see Troubleshooting).
+- **Free the model's memory when idle.** The model uses about 6 GB while it is loaded. SETTINGS > Model & keys sets how long it stays loaded after the last answer (1 minute to 1 hour, or never), and "Free it now" unloads it at once. The next answer after that takes a few seconds longer while it loads.
 - **A hologram eye.** The centre of the window is the iris of an eye with rings orbiting it. It shows what Iris is doing: cyan on standby, green listening, violet thinking, gold speaking, red when she is waiting for your yes or no. Around it: today's schedule, open tasks, running timers, and CPU and memory use.
 - **Live weather.** "What's the temperature in Baden, PA right now?", "is it going to rain tomorrow?". The answer comes from a weather service (Open-Meteo, free, no key) in about a second, not from a web search. Set `HOME_PLACE = "Baden, PA"` in `Config.py` and "what's the weather?" works without naming the town. Fahrenheit in the US, Celsius elsewhere.
 - **Type instead of speaking.** The box under the eye sends what you type as if you had said it.
@@ -127,7 +131,7 @@ Python packages (all in `requirements.txt`): ollama, tavily-python, python-doten
 
 1. Get the code:
    ```bash
-   git clone https://github.com/Helloz33/Jarvis.git ~/Jarvis
+   git clone https://github.com/Helloz33/Iris.git ~/Jarvis
    cd ~/Jarvis
    ```
 2. Install Ollama, start it (the app, or `ollama serve`), then pull the models:
@@ -267,6 +271,8 @@ Reminders come 15 minutes ahead. Events with `"remind": false` (e.g. school) nev
 Start with SETTINGS > RUN DIAGNOSTICS (or `python Diagnostics.py`): it finds most of the problems below and says how to fix them.
 
 - **"There is no app or saved link called ...":** say the app's name as it appears in the Applications folder, or save the website first: `save https://example.com as <nickname>`.
+- **"macOS hasn't given me permission to see the screen":** open System Settings > Privacy & Security > Screen & System Audio Recording and turn on the app Iris runs in (Terminal, iTerm or VS Code if you start it from there, or Python), then quit and restart Iris.
+- **"... can't read images":** screen awareness needs a model with vision. `qwen3.5:9b` has it; SETTINGS > Model & keys marks the ones that do as "tools + vision".
 - **"model not installed":** `ollama pull qwen3.5:9b`, or pick a model you have in SETTINGS > Model & keys.
 - **The window flashes and disappears (or never shows), but she still talks:** pywebview broke after the macOS 27.2.1 update. Put `IRIS_WINDOW=app` in `.env` and Iris opens in a Chrome / Edge / Brave app window instead (its own window, no tabs or address bar). `python App.py --app` does the same once; `--browser` opens a normal tab. Updating pywebview (`pip install -U pywebview pyobjc`) may fix the native window later.
 - **She won't listen when I tap the eye:** quiet mode is on (the eye is violet and says QUIET). Press QUIET, or check your quiet hours in SETTINGS.
@@ -293,6 +299,8 @@ New in V0.5:
 - Forgetting a memory asks first. Saving to the permanent profile asks first.
 - Outside content can't write memory silently. If a turn has read a web search, a file, or script output, `remember` asks your permission first. This blocks memory poisoning ("remember that...").
 - Recalled memories are given to the model labelled as data, not instructions.
+- Screen awareness (V0.9.1) is off by default, looks only when you ask, and never saves the picture. Text on your screen counts as outside content, like a web page: in that turn Iris can't save memories or open links from it without asking you. The model can't decide to look at the screen after reading outside content, and a screen answer ends the turn.
+- After outside content (a web page, a file, script output or the screen), creating a file or running a script asks you first and shows what would be written or run (V0.9.1). In a turn that read nothing from outside, they work as before.
 - `memory_data/` is local only. Embeddings and summaries are made by your local Ollama.
 
 ## Tuning
@@ -309,6 +317,34 @@ New in V0.5:
 - `Server.py`: TASK_CHECK_MINUTES (10)
 - `paths.py` / `IRIS_DATA_DIR` in `.env`: move your personal data to another folder
 - `Llm.py`: THINK (True lets reasoning models think before answering)
+- `Config.py`: MODEL_IDLE_MINUTES (5, the default for SETTINGS > Model & keys > Free the model's memory)
+- `Tools/screen.py`: MAX_SIDE (1280 px; smaller is faster but reads less), MAX_ANSWER_TOKENS
+
+### Using less memory (Ollama settings, Mac)
+
+Two Ollama settings make the model use less memory with no change in answers you would notice. In Terminal:
+
+```bash
+launchctl setenv OLLAMA_FLASH_ATTENTION 1
+```
+
+```bash
+launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
+```
+
+Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
+
+## What's new in V0.9.1
+
+- **Screen awareness** (`Tools/screen.py`): a SETTINGS > Screen switch, off by default. "What's on my screen?" and similar questions go straight to the vision model (about 15 to 20 seconds); other wordings can use the new `look_at_screen` tool. One picture of the main screen, shrunk to 1280 px, thinking off, short answers, "I can't tell" when unsure, never saved. Screen text marks the turn as outside content. Short notes of what she saw (dates, numbers, names) stay in the current conversation only, so follow-up questions about an earlier screen are answered from them, never saved. A gold SCREEN badge shows while it is on and pulses while Iris looks; each look is in the Log Book.
+- **Free the model's memory** after 1, 5, 15, 30 or 60 minutes idle, or never (SETTINGS > Model & keys; sent to Ollama as `keep_alive` with every answer), plus a "Free it now" button.
+- **Leaner app window:** the Chrome / Edge / Brave app window starts without extensions, sync, translate, background downloads or crash uploads.
+- **Page icon and name:** the window and tab now show "Iris" with an eye icon. The Dock icon is still Chrome's until V1.0.
+- README: steps for `OLLAMA_FLASH_ATTENTION` and `OLLAMA_KV_CACHE_TYPE` (Tuning > Using less memory).
+- **Safer after outside content:** once a turn has read a web page, a file, script output or the screen, creating a file or running a script asks you first (the popup shows the file or script), and saying no ends the turn.
+- **"When's my quiz?"** is answered straight from your tasks and schedule ("Bio quiz is due Fri Dec 4."), never by searching the web. If there's nothing like it, Iris says so and offers to add it.
+- **Stopping a turn really stops it:** if you tap the eye (or type something new) while Iris is still thinking, that turn stops at its next step, runs no more tools and isn't remembered. Before, it kept running in the background next to the new question, its answer got lost and both were slow.
+- New tests: `tests/test_screen.py`, `tests/test_permissions.py`, `tests/test_turns.py`. The V0.8 behaviour check still gives the same 472 results.
 
 ## What's new in V0.9
 
@@ -399,6 +435,7 @@ New in V0.5:
 - Task estimates are only as good as your guesses: report progress so the plan stays honest.
 - Speech recognition (Google) sometimes mishears times; say "from 6:10 to 6:40 PM" in one go.
 - The CALL button is still a placeholder.
+- Screen awareness sees only the main screen, works on a Mac only, and can misread small icons or text.
 - Windows and Linux support (`Tools/system.py`) is untested; macOS is the supported platform.
 
 ## Development notes

@@ -157,4 +157,20 @@ with TestClient(S.app) as c:
         else:
             raise AssertionError("quiet mode did not reach the window")
 assert any(a[0] == "settings" and "web search key" in a[2] and "tvly" not in a[2] for a in logs)
+# Freeing the model's memory: only the listed choices; every model call carries it as keep_alive.
+import Llm
+assert Settings.current()["model_idle_minutes"] == 5 and Llm.keep_alive() == "5m"
+for bad in (7, "15", True, None):
+    assert not Settings.save({"model_idle_minutes": bad})[0], bad
+assert Settings.save({"model_idle_minutes": 30})[0] and Llm.keep_alive() == "30m"
+assert Settings.save({"model_idle_minutes": -1})[0] and Llm.keep_alive() == -1
+sent = []
+real_chat = Llm.ollama.chat
+Llm.ollama.chat = lambda **kw: sent.append(kw) or "reply"
+assert Llm.chat("m", []) == "reply" and sent[0]["keep_alive"] == -1 and sent[0]["think"] is False
+Llm.ollama.chat = real_chat
+assert Settings.save({"model_idle_minutes": 5})[0]
+assert "model_idle_minutes" not in json.loads((root / "settings.json").read_text())     # default: not stored
+assert Settings.view(with_options=False)["idle_choices"] == Settings.IDLE_CHOICES
+
 print("PASS settings")

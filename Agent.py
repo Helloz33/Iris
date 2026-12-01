@@ -30,6 +30,8 @@ from Tools import (
     reset_untrusted,
     speak,
 )
+from Tools.memory_tools import mark_untrusted, untrusted_now
+from Tools import screen
 
 MODEL = Config.MODEL      # the model at startup; the SETTINGS tab can change Config.MODEL later, so read that
 MAX_TOOL_CALLS = 8
@@ -150,14 +152,56 @@ def tidy_reply(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
-def run_turn(user_text: str) -> str:
-    """Run one request: build memory context, run the tool loop, remember it."""
+# One turn at a time. When the user stops a turn (or starts a new one) while it is still thinking, the old
+# turn is cancelled: it stops at its next step, runs no more tools, isn't remembered, and the new turn waits
+# for it. Without this the two ran side by side: the old answer was lost, both slowed each other down, and
+# the new turn's reset_untrusted() could clear the old turn's "read outside content" flag.
+_turn_lock = threading.Lock()
+_cancelled = threading.Event()
 
+
+class _Cancelled(Exception):
+    pass
+
+
+def cancel() -> None:
+    """Stop the turn that is running now (if any) at its next step."""
+    _cancelled.set()
+
+
+def _check_cancelled() -> None:
+    if _cancelled.is_set():
+        raise _Cancelled
+
+
+def run_turn(user_text: str) -> str:
+    """Run one request: build memory context, run the tool loop, remember it.
+    Returns "" if the turn was cancelled (see cancel())."""
+    with _turn_lock:
+        _cancelled.clear()
+        try:
+            return _run_turn(user_text)
+        except _Cancelled:
+            return ""
+
+
+def _run_turn(user_text: str) -> str:
     reset_untrusted()
+    screen.take_notes()                 # nothing left over from an earlier turn
+
+    notes = Memory.history.screen_notes()
+    if notes and screen.is_recall_question(user_text):
+        try:
+            mark_untrusted()            # the notes are screen text: outside content
+            reply = screen.answer_from_notes(user_text, notes)
+            Memory.history.add_turn(user_text, reply)
+            return reply
+        except Exception:
+            pass
 
     quick = quick_reply(user_text)
     if quick:
-        Memory.history.add_turn(user_text, quick)
+        Memory.history.add_turn(user_text, quick, screen.take_notes())
         return quick
 
     try:
@@ -168,7 +212,8 @@ def run_turn(user_text: str) -> str:
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
-            "content": build_system_prompt(SANDBOX, profile, memories, now_line()),
+            "content": build_system_prompt(SANDBOX, profile, memories, now_line(),
+                                          Memory.history.screen_notes()),
         },
         *Memory.history.messages(),
         {
@@ -178,7 +223,8 @@ def run_turn(user_text: str) -> str:
     ]
 
     reply = tidy_reply(_run_loop(messages, user_text))
-    Memory.history.add_turn(user_text, reply)
+    _check_cancelled()
+    Memory.history.add_turn(user_text, reply, screen.take_notes())
     return reply
 
 
@@ -193,7 +239,9 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
     sched_nudged = False
 
     while calls_used < MAX_TOOL_CALLS:
+        _check_cancelled()
         response = Llm.chat(Config.MODEL, messages, TOOLS)
+        _check_cancelled()
 
         message = response.message
         calls = message.tool_calls or []
@@ -239,6 +287,7 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
         messages.append(message)
 
         for call in calls:
+            _check_cancelled()          # stopped: no more tools run
             name = call.function.name
             arguments = call.function.arguments
 
@@ -257,7 +306,12 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
                     if name in _SCHEDULE_TOOLS:
                         sched_called = True
 
-                    result = FUNCTIONS[name](**arguments)
+                    if name == "look_at_screen" and untrusted_now():
+                        # Outside content (a web page, a file) must not be able to make Iris look at the screen.
+                        result = ("Error: I only look at the screen when you ask me to, not because of something "
+                                  "I read. Ask me again on its own.")
+                    else:
+                        result = FUNCTIONS[name](**arguments)
 
                 except Exception as exc:
                     result = plain_error(name, exc)
@@ -292,7 +346,12 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
             # run_python and web_search are not in this set because they
             # don't modify files and may reasonably be used during the
             # same turn.
-            if name in {"create_file", "edit_file", "delete_file"}:
+            # A look at the screen ends the turn with its answer: what was on the screen is outside content,
+            # so it never gets to steer more tool calls (files, scripts, links) in the same turn.
+            if name == "look_at_screen":
+                return result.removeprefix("Error: ").split(" Tell the user")[0]
+
+            if name in {"create_file", "edit_file", "delete_file", "run_python"}:
                 if result.startswith(
                     (
                         "Created ",
@@ -300,6 +359,8 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
                         "Deleted ",
                         "Deletion cancelled",
                         "Edit cancelled",
+                        "Create cancelled",
+                        "Run cancelled",
                     )
                 ):
                     return _phrase(result)

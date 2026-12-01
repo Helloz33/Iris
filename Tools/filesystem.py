@@ -49,6 +49,17 @@ def ask_permission(action: str, target: str, detail: str = "") -> bool:
     return answer in {"y", "yes"}
 
 
+UNTRUSTED_NOTE = ("This turn read outside content (a web page, a file, script output or your screen), "
+                  "so I'm checking with you first.")
+
+
+def preview(text: str, lines: int = 40) -> str:
+    """The first lines of a file or script, for the Yes/No popup."""
+    shown = str(text).splitlines()
+    more = len(shown) - lines
+    return "\n".join(shown[:lines] + ([f"... ({more} more lines)"] if more > 0 else []))
+
+
 def _normalize_content(content: str) -> str:
     """Fix a common small-model glitch: writing literal backslash-n instead
     of real newlines when it builds multi-line file content for a tool call.
@@ -132,8 +143,14 @@ def create_file(path: str, content: str) -> str:
         if target.exists():
             return f"Error: {path} already exists. It was NOT overwritten."
 
+        content = _normalize_content(content)
+        from .memory_tools import untrusted_now
+        if untrusted_now() and not _confirm("create", str(target.relative_to(SANDBOX)),
+                                            UNTRUSTED_NOTE + "\n\n" + preview(content)):
+            return "Create cancelled by the user. Do not retry creating the file."
+
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(_normalize_content(content), encoding="utf-8")
+        target.write_text(content, encoding="utf-8")
         return f"Created Test/{target.relative_to(SANDBOX)}"
     except (ValueError, PermissionError, OSError) as exc:
         return f"Error: {exc}"

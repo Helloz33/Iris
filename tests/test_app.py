@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 S.session.greeted = True
 with TestClient(S.app) as c:
     html = c.get("/").text
-    assert "__NAME" not in html and f"<title>{Config.NAME} " in html and Config.NAME.upper() + " //" in html
+    assert "__NAME" not in html and f"<title>{Config.NAME}</title>" in html and 'rel="icon" type="image/svg+xml"' in html and Config.NAME.upper() + " //" in html
     with c.websocket_connect("/ws", headers={"origin": f"http://127.0.0.1:{S.PORT}"}) as ws:
         snap = ws.receive_json()
         assert snap["type"] == "snapshot" and snap["name"] == Config.NAME and snap["iteration"] == S.ITERATION
@@ -51,4 +51,6 @@ assert App.window_mode([]) == "native"
 os.environ.pop("IRIS_WINDOW")
 cmd = App.app_window_command("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 assert cmd[1] == f"--app={App.URL}" and any(c.startswith("--user-data-dir=") and c.endswith(".window") for c in cmd)
+assert "--disable-extensions" in cmd and "--disable-sync" in cmd
+assert sum(c.startswith("--disable-features=") for c in cmd) == 1      # a second one would replace the first
 print("PASS app window")

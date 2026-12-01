@@ -18,6 +18,9 @@ VOICES_WINDOWS = ["Microsoft Hazel Desktop", "Microsoft Zira Desktop"]
 VOICE = ""                    # one voice picked in the SETTINGS tab; "" = the first installed one from the lists above
 HOME_PLACE = ""               # your town for "what's the weather?", e.g. "Baden, PA". "" = always ask which place
 AUTO_LISTEN_ON_START = True   # greet when the window opens, then go straight to listening
+# How long the model stays loaded after its last answer. Loaded = fast answers but ~6 GB of memory in use;
+# freed = memory back for other apps, but the next answer waits a few seconds while it loads. -1 = never free it.
+MODEL_IDLE_MINUTES = 5        # Ollama's own default
 
 # The model: change it here, or without editing code with IRIS_MODEL=qwen3:8b in .env
 MODEL = os.getenv("IRIS_MODEL") or os.getenv("JARVIS_MODEL") or "qwen3.5:9b"
