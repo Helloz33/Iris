@@ -13,3 +13,5 @@ numpy
 psutil
 # Only for the wake word script (Wake.py): a small local speech model
 faster-whisper
+# Lets Python use this computer's own trusted certificates (needed on school networks that check https)
+truststore

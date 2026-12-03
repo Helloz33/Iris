@@ -22,6 +22,12 @@ AUTO_LISTEN_ON_START = True   # greet when the window opens, then go straight to
 # freed = memory back for other apps, but the next answer waits a few seconds while it loads. -1 = never free it.
 MODEL_IDLE_MINUTES = 5        # Ollama's own default
 
+# Canvas (Tools/canvas.py): checked once a day from this hour on, while Iris is open (and whenever you ask).
+CANVAS_CHECK_HOUR = 7
+# The weekly briefing (Tools/briefing.py) is given once by itself: weekday 6 = Sunday, from this hour on.
+BRIEFING_WEEKDAY = 6
+BRIEFING_HOUR = 19
+
 # The model: change it here, or without editing code with IRIS_MODEL=qwen3:8b in .env
 MODEL = os.getenv("IRIS_MODEL") or os.getenv("JARVIS_MODEL") or "qwen3.5:9b"
 

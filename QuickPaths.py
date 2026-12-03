@@ -345,9 +345,36 @@ def phrase(result: str) -> str:
 
 def quick_reply(user_text: str) -> str | None:
     """The direct-path reply for this request, or None if the model should handle it."""
-    return (_quick_quiet(user_text) or _quick_timer(user_text) or _quick_schedule(user_text)
-            or _quick_when(user_text)
+    return (_quick_quiet(user_text) or _quick_canvas(user_text) or _quick_briefing(user_text)
+            or _quick_timer(user_text) or _quick_schedule(user_text) or _quick_when(user_text)
             or _quick_open(user_text) or _quick_weather(user_text) or _quick_screen(user_text))
+
+
+_LEAD = r"^(?:(?:hey|ok|okay|so|um|uh|please|iris|jarvis|can\s+you|could\s+you)[\s,]+)*"
+_CANVAS = re.compile(_LEAD + r"(?:check|look\s+at|go\s+through|review|read|open)\s+(?:my\s+)?canvas\b"
+                     r"|\b(?:anything|what's|whats|what\s+is)\s+new\s+(?:on|in|from)\s+canvas\b", re.I)
+_CANVAS_LINK = re.compile(r"https://\S+/courses/\d+/pages/\S+", re.I)
+_BRIEFING = re.compile(_LEAD + r"(?:(?:give\s+me\s+)?(?:my|the|a)\s+)?weekly\s+briefing\b"
+                       r"|\b(?:what's|whats|what\s+does|how's|hows|how\s+does|how\s+is)\s+my\s+week\b"
+                       r"(?:\s+(?:look|looking|going\s+to\s+look))?(?:\s+like)?\s*\??$", re.I)
+
+
+def _quick_canvas(user_text: str) -> str | None:
+    """'check Canvas', 'anything new on Canvas?', or a pasted Canvas page link -> read Canvas, ask about each item."""
+    link = _CANVAS_LINK.search(user_text or "")
+    if not link and not _CANVAS.search(user_text or ""):
+        return None
+    from Tools import mark_untrusted
+    mark_untrusted()                                    # Canvas is outside content
+    result = str(FUNCTIONS["check_canvas"](link=link.group(0).rstrip(".,)") if link else ""))
+    return result.removeprefix("Error: ")
+
+
+def _quick_briefing(user_text: str) -> str | None:
+    """'what's my week look like?', 'weekly briefing' -> the briefing, built from real data."""
+    if not _BRIEFING.search(" ".join((user_text or "").split())):
+        return None
+    return str(FUNCTIONS["weekly_briefing"]()).removeprefix("Error: ")
 
 
 _WHEN = re.compile(

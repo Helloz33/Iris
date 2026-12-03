@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -40,7 +41,7 @@ except ImportError:
 Config.load_saved()                # what was changed in the SETTINGS tab
 
 PORT = 8765
-ITERATION = "V0.9.1"
+ITERATION = "V0.9.2"
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -61,8 +62,9 @@ CATEGORY = {
     "delete_event": "RUN", "set_goal": "RUN", "set_day_off": "RUN", "adjust_homework": "RUN", "plan_week": "RUN",
     "add_task": "RUN", "list_tasks": "RUN", "update_task": "RUN", "log_task_progress": "RUN", "delete_task": "RUN",
     "open_item": "RUN", "save_link": "RUN", "list_links": "RUN", "get_weather": "WEB",
-    "look_at_screen": "RUN",
+    "look_at_screen": "RUN", "check_canvas": "WEB", "weekly_briefing": "RUN",
 }
+DAILY_CHECK_SECONDS = 300   # how often the morning Canvas check and the Sunday briefing look at the clock
 TASK_CHECK_MINUTES = 10     # how often task plans are brought up to date (missed sessions are re-planned)
 PULSE_SECONDS = 2           # how often the UI gets running timers and CPU/memory use
 
@@ -118,6 +120,10 @@ def describe(name: str, kwargs: dict, result) -> str:
         return str(kwargs.get("name", ""))
     if name == "look_at_screen":
         return "screen: " + str(kwargs.get("question", ""))[:80]
+    if name == "check_canvas":
+        return "canvas page" if kwargs.get("link") else "canvas"
+    if name == "weekly_briefing":
+        return "this week"
     if name == "list_links":
         return "saved links"
     if name in ("cancel_timer", "list_timers"):
@@ -350,7 +356,8 @@ def run_diagnostics() -> None:
 _SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home_place": "home town",
                   "auto_listen": "listen on start", "voice": "voice", "model": "model",
                   "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours",
-                  "screen_on": "screen awareness", "model_idle_minutes": "free model memory"}
+                  "screen_on": "screen awareness", "model_idle_minutes": "free model memory",
+                  "canvas_url": "Canvas address", "canvas_token": "Canvas token"}
 
 
 def save_settings(changes: dict) -> None:
@@ -377,6 +384,15 @@ def free_model() -> None:
               "notes": ["Freed. The next answer takes a few seconds longer while the model loads."] if ok else []})
     if ok:
         hub.add_log("free_model", "RUN", Config.MODEL, "ok")
+
+
+def canvas_test() -> None:
+    """The Connections card's TEST button."""
+    from Tools import canvas
+    text = canvas.test()
+    ok = not text.startswith("Error: ")
+    hub.emit({"type": "canvas_test", "ok": ok, "text": text.removeprefix("Error: ")})
+    hub.add_log("canvas", "WEB", "test connection", "ok" if ok else "failed")
 
 
 def preview_voice(voice: str) -> None:
@@ -500,6 +516,45 @@ class Session:
             except Exception as exc:
                 print(f"[tasks] {exc}")
             time.sleep(TASK_CHECK_MINUTES * 60)
+
+    def watch_daily(self) -> None:
+        """Once a day: the morning Canvas check. Once a week: the Sunday-evening briefing."""
+        while True:
+            time.sleep(DAILY_CHECK_SECONDS)
+            try:
+                self.daily_once()
+            except Exception as exc:
+                print(f"[daily] {exc}")
+
+    def daily_once(self, now: datetime | None = None) -> None:
+        from Tools import briefing, canvas
+        now = now or datetime.now()
+        if canvas.configured() and now.hour >= Config.CANVAS_CHECK_HOUR \
+                and canvas._load().get("last_check", "")[:10] != now.date().isoformat():
+            try:
+                result = canvas.check(now.date())
+                hub.add_log("canvas", "WEB", "morning check", f"{result['new']} new")
+                line = canvas.summary_line(result)
+                if line:
+                    self.announce_line(line)
+            except canvas.CanvasError as exc:
+                hub.add_log("canvas", "WEB", "morning check", str(exc)[:80])
+        if briefing.due_now(now):
+            briefing.mark_given(now)
+            hub.add_log("weekly_briefing", "RUN", "Sunday briefing", "ok")
+            self.announce_line(briefing.plan_and_text(now.date()))    # plans the week's goals first
+            hub.emit(schedule_view())
+
+    def announce_line(self, text: str) -> None:
+        """Something Iris brings up by herself: a toast and a notification; spoken unless quiet."""
+        hub.toast(text)
+        reminders.notify(text)
+        if Settings.quiet_now()[0]:
+            return
+        with self.lock:
+            self.reminder_lines.append(text)
+        if hub.state == "idle":
+            self.say_reminders()
 
     def check_quiet(self) -> None:
         """Quiet mode just began or ended (the switch, or quiet hours starting/ending): act on it once."""
@@ -694,6 +749,7 @@ async def lifespan(app: FastAPI):
                      daemon=True).start()
     threading.Thread(target=session.watch_session, daemon=True, name="session-watch").start()
     threading.Thread(target=session.watch_tasks, daemon=True, name="task-watch").start()
+    threading.Thread(target=session.watch_daily, daemon=True, name="daily-watch").start()
     threading.Thread(target=session.watch_pulse, daemon=True, name="pulse").start()
     yield
     session.save_memory("app closed", wait=True)
@@ -754,6 +810,8 @@ def handle(msg: dict) -> None:
             threading.Thread(target=save_settings, args=(changes,), daemon=True).start()
     elif kind == "set_quiet":
         threading.Thread(target=save_settings, args=({"quiet_on": bool(msg.get("on"))},), daemon=True).start()
+    elif kind == "canvas_test":
+        threading.Thread(target=canvas_test, daemon=True).start()
     elif kind == "free_model":
         threading.Thread(target=free_model, daemon=True).start()
     elif kind == "preview_voice":

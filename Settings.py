@@ -7,7 +7,7 @@ keeps following Config.py (and .env: IRIS_MODEL and TAVILY_API_KEY still work).
                          so Wake.py sees a change made in the app without a restart
     save(changes)        check and store changes -> (ok, message, notes)
     quiet_now(now=None)  (is quiet mode on right now?, why, until when)
-    view()               what the SETTINGS tab shows (the web search key is never sent back)
+    view()               what the SETTINGS tab shows (the web search key and Canvas token are never sent back)
 """
 from __future__ import annotations
 
@@ -36,7 +36,10 @@ DEFAULTS = {
     "quiet_hours": [],                 # [{"days": ["MO", ...], "start": "08:00", "end": "15:00"}, ...]
     "screen_on": False,                # screen awareness: may look at the screen when asked (Tools/screen.py)
     "model_idle_minutes": Config.MODEL_IDLE_MINUTES,   # free the model's memory after this long idle; -1 = never
+    "canvas_url": "",                  # the school's Canvas site, https://<school>.instructure.com (Tools/canvas.py)
+    "canvas_token": "",                # a Canvas personal access token: read-only use, never sent back to the UI
 }
+SECRETS = ("tavily_key", "canvas_token")
 IDLE_CHOICES = [1, 5, 15, 30, 60, -1]
 _ENV_MODEL = Config.MODEL
 _ENV_TAVILY = os.getenv("TAVILY_API_KEY", "")
@@ -183,6 +186,18 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
             value = str(value).strip()
             if value and (len(value) < 10 or len(value) > 200 or re.search(r"\s", value)):
                 return {}, "That does not look like a Tavily key (it has no spaces and usually starts with tvly-).", []
+        elif key == "canvas_url":
+            from Tools import canvas
+            value = str(value).strip()
+            if value:
+                fixed = canvas.normalize_url(value)
+                if not fixed:
+                    return {}, "That doesn't look like a Canvas address. It looks like yourschool.instructure.com.", []
+                value = fixed
+        elif key == "canvas_token":
+            value = str(value).strip()
+            if value and (len(value) < 20 or len(value) > 200 or re.search(r"\s", value)):
+                return {}, "That doesn't look like a Canvas token (a long code with no spaces, from Account > Settings).", []
         elif key == "model_idle_minutes":
             if isinstance(value, bool) or value not in IDLE_CHOICES:
                 return {}, "Pick one of the choices for freeing the model's memory.", []
@@ -303,13 +318,15 @@ def _screen_status() -> dict:
 def view(with_options: bool = True) -> dict:
     values = current()
     key = values.pop("tavily_key")
+    canvas_token = values.pop("canvas_token")
     quiet, why, until = quiet_now()
     out = {
         "type": "settings",
         "values": values,
-        "defaults": {k: v for k, v in DEFAULTS.items() if k != "tavily_key"},
+        "defaults": {k: v for k, v in DEFAULTS.items() if k not in SECRETS},
         "key": {"saved": bool(key), "from_env": bool(not key and _ENV_TAVILY),
                 "ends": key[-4:] if key else (_ENV_TAVILY[-4:] if _ENV_TAVILY else "")},
+        "canvas": {"token_saved": bool(canvas_token), "ends": canvas_token[-4:] if canvas_token else ""},
         "model_in_use": Config.MODEL,
         "idle_choices": IDLE_CHOICES,
         "env_model": _ENV_MODEL,

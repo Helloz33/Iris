@@ -163,6 +163,7 @@ select.in option:disabled{color:#4b5f72}
 .sw[aria-checked="true"] i{transform:translateX(22px);background:var(--cy);box-shadow:0 0 10px var(--cy)}
 .sw:focus-visible,.day:focus-visible,.linkbtn:focus-visible{outline:1px solid var(--cy);outline-offset:2px}
 .sfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.sbtns{display:flex;gap:8px;margin-left:auto}
 .sstat{font-size:11px;color:var(--dim);min-width:0;overflow-wrap:anywhere;flex:1}
 .sstat.ok{color:var(--gr)}.sstat.err{color:var(--rd)}.sstat.note{color:var(--am)}
 .linkbtn{background:none;border:0;color:var(--rd);font:inherit;font-size:10.5px;letter-spacing:.08em;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -425,6 +426,17 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
           <div><select class="in" id="s-idle"></select><small>The model uses about 6 GB while loaded. Freed sooner = more memory for other apps; the next answer then waits a few seconds while it loads.</small>
           <button type="button" class="linkbtn" id="s-free">Free it now</button></div></div>
         <div class="sfoot"><span class="sstat" id="st-model" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
+      </form>
+
+      <form class="scard" id="sc-canvas" data-card="canvas" novalidate>
+        <div class="shead"><span class="sh-t">CONNECTIONS</span><span class="micro">CANVAS // 0xE6</span></div>
+        <p class="sdesc">Connect your school's Canvas so Iris can find upcoming work, each class's newest agenda page and announcements. She only reads, never changes anything on Canvas, and asks you before adding anything as a task. Say "check Canvas" any time; she also checks once each morning.</p>
+        <div class="field"><label for="s-canvas-url">Canvas address</label>
+          <div><input class="in" id="s-canvas-url" type="text" autocomplete="off" spellcheck="false" placeholder="yourschool.instructure.com"><small>The address you see when Canvas is open.</small></div></div>
+        <div class="field"><label for="s-canvas-token">Access token</label>
+          <div><input class="in" id="s-canvas-token" type="password" autocomplete="off" spellcheck="false" placeholder="paste a token"><small id="s-canvas-note">In Canvas: Account &gt; Settings &gt; New Access Token. It's saved on this computer only and never shown again.</small>
+          <button type="button" class="linkbtn" id="s-canvas-del" hidden>Remove saved token</button></div></div>
+        <div class="sfoot"><span class="sstat" id="st-canvas" role="status"></span><span class="sbtns"><button type="button" class="btn" id="s-canvas-test">TEST</button><button class="btn solid" type="submit">SAVE</button></span></div>
       </form>
 
       <div class="scard wide">
@@ -732,6 +744,7 @@ function on(m){
     case 'diag':diag(m);break;
     case 'settings':renderSettings(m);break;
     case 'settings_saved':settingsSaved(m);break;
+    case 'canvas_test':stat('canvas',m.text,m.ok?'ok':'err');break;
     case 'screen_look':screenLook();break;
     case 'notes':renderNotes(m);break;
     case 'heard':$('#heard').textContent='YOU // '+m.text;$('#reply').textContent='';break;
@@ -820,6 +833,10 @@ function renderSettings(m){setData=m;const v=m.values;$('#setLoad').textContent=
   $('#s-idle').innerHTML=(m.idle_choices||[]).map(n=>`<option value="${n}"${n===v.model_idle_minutes?' selected':''}>${idleName(n)}${n===m.defaults.model_idle_minutes?' (default)':''}</option>`).join('');
   swSet($('#s-quiet'),v.quiet_on);qhPaint(v.quiet_hours);applyQuiet(m.quiet);
   swSet($('#s-screen'),v.screen_on);screenNote(m.screen,v.screen_on);applyScreen(v.screen_on);
+  const cv=m.canvas||{};$('#s-canvas-url').value=v.canvas_url||'';$('#s-canvas-token').value='';
+  $('#s-canvas-token').placeholder=cv.token_saved?'saved token ending in '+cv.ends:'paste a token';
+  $('#s-canvas-note').textContent=cv.token_saved?'A token is saved. Paste a new one to replace it.':"In Canvas: Account > Settings > New Access Token. It's saved on this computer only and never shown again.";
+  $('#s-canvas-del').hidden=!cv.token_saved;
   $('#setWhere').textContent='SAVED IN '+m.file+' // NEVER UPLOADED';
 }
 function saveCard(card,changes){setCard=card;stat(card,'Saving...');send({type:'save_settings',changes})}
@@ -850,6 +867,9 @@ $('#sc-voice').addEventListener('submit',e=>{e.preventDefault();saveCard('voice'
 $('#s-preview').onclick=()=>{send({type:'preview_voice',voice:$('#s-voice').value});stat('voice','Playing a sample...')};
 $('#sc-model').addEventListener('submit',e=>{e.preventDefault();const ch={model:$('#s-model').value,model_idle_minutes:Number($('#s-idle').value)},k=$('#s-key').value.trim();if(k)ch.tavily_key=k;saveCard('model',ch)});
 $('#s-key-del').onclick=()=>saveCard('model',{tavily_key:''});
+$('#sc-canvas').addEventListener('submit',e=>{e.preventDefault();const ch={canvas_url:$('#s-canvas-url').value.trim()},t=$('#s-canvas-token').value.trim();if(t)ch.canvas_token=t;saveCard('canvas',ch)});
+$('#s-canvas-del').onclick=()=>saveCard('canvas',{canvas_token:''});
+$('#s-canvas-test').onclick=()=>{stat('canvas','Checking Canvas...');send({type:'canvas_test'})};
 $('#s-free').onclick=()=>{stat('model','Freeing the model\'s memory...');setCard='model';send({type:'free_model'})};
 $('#s-quiet').onclick=()=>{const on=!swOn($('#s-quiet'));swSet($('#s-quiet'),on);setCard='quiet';send({type:'set_quiet',on})};
 $('#qhAdd').onclick=()=>{const list=qhRead();if(list.length>=6){stat('quiet','At most 6 quiet-hour windows.','err');return}

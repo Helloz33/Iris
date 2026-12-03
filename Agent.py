@@ -351,6 +351,10 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
             if name == "look_at_screen":
                 return result.removeprefix("Error: ").split(" Tell the user")[0]
 
+            # Canvas text is outside content too, and the briefing is already the whole answer.
+            if name in ("check_canvas", "weekly_briefing"):
+                return result.removeprefix("Error: ")
+
             if name in {"create_file", "edit_file", "delete_file", "run_python"}:
                 if result.startswith(
                     (

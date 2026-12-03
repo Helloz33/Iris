@@ -56,8 +56,10 @@ def set_goal(title: str, minutes: int, per: str = "week", session_minutes: int =
         return f"Error: {exc}"
 
 
-def plan_week(start_date: str = "") -> str:
+def plan_week(start_date: str = "", from_date: str = "") -> str:
     """Place every goal into free time for the week containing start_date (default this week).
+    from_date (optional, used by the Sunday briefing): plan nothing before that day, and keep what's already
+    planned before it.
     Re-running replaces the earlier automatic plan for that week (hand-made events stay).
     Priority goals (homework) go first and may move other flexible, one-off events to another
     day; fixed commitments never move."""
@@ -65,6 +67,7 @@ def plan_week(start_date: str = "") -> str:
         data = _load()
         today = date.today()
         anchor = _to_date(start_date) if start_date else today
+        first_day = max(today, _to_date(from_date)) if from_date else today
     except (ValueError, RuntimeError) as exc:
         return f"Error: {exc}"
 
@@ -79,7 +82,7 @@ def plan_week(start_date: str = "") -> str:
             ev for ev in data["events"]
             if not (ev.get("auto") and ev.get("date") and not ev.get("task")
                     and monday <= date.fromisoformat(ev["date"]) <= week[-1]
-                    and date.fromisoformat(ev["date"]) >= today)
+                    and date.fromisoformat(ev["date"]) >= first_day)
         ]
         windows = data["settings"]["study_window"]
         default_session = int(data["settings"].get("session_minutes", 60))
@@ -147,7 +150,7 @@ def plan_week(start_date: str = "") -> str:
             allowed = goal.get("days") or []
             floor = min(30, int(goal["minutes"]))       # ignore leftovers smaller than this
             skipped = set(goal.get("skip_dates", []))
-            days = [d for d in week if d >= today and d.isoformat() not in skipped
+            days = [d for d in week if d >= first_day and d.isoformat() not in skipped
                     and (not allowed or DAY_CODES[d.weekday()] in allowed)]
 
             if goal.get("per") == "day":

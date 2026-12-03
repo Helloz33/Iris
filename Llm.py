@@ -20,12 +20,16 @@ def keep_alive() -> str | int:
     return -1 if minutes < 0 else f"{int(minutes)}m"
 
 
-def chat(model: str, messages: list, tools: list | None = None, options: dict | None = None):
+def chat(model: str, messages: list, tools: list | None = None, options: dict | None = None,
+         format: str | dict | None = None):
+    """format="json" (or a JSON schema) makes the model reply with JSON only."""
     kwargs = {"model": model, "messages": messages, "keep_alive": keep_alive()}
     if tools:
         kwargs["tools"] = tools
     if options:
         kwargs["options"] = options
+    if format:
+        kwargs["format"] = format
     try:
         return ollama.chat(think=THINK, **kwargs)
     except TypeError:

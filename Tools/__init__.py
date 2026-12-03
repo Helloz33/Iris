@@ -39,6 +39,10 @@ from .opener import list_links, open_item, save_link
 
 from .screen import look_at_screen
 
+from .canvas import check_canvas
+
+from .briefing import weekly_briefing
+
 from .speech_to_text import listen
 
 from .text_to_speech import speak
@@ -106,6 +110,8 @@ __all__ = [
     "save_link",
     "list_links",
     "look_at_screen",
+    "check_canvas",
+    "weekly_briefing",
     "listen",
     "speak",
     "set_confirm_handler",
