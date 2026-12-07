@@ -7,12 +7,17 @@ The rest of the app calls these functions and never checks the operating system 
     open_app(name) / open_url(url) open an app, or a web address in the normal browser
     app_running(script)            is "App.py" running right now?
 
-macOS is the tested path. The Windows and Linux versions are written from the platform docs and
-have NOT been run on a real machine yet, so treat them as experimental until someone has.
+    installed_apps() / installed_voices()   what can be opened / spoken with
+    capture_screen(path) / shrink_image()   screen awareness and Canvas agenda pictures
+
+macOS is the tested path. Windows: speaking, notifications and opening apps were tested on a real PC
+(2026-12-06); the Start-menu app list, voice list, screen capture and picture shrinking were added 2026-12-07
+and are covered by tests/test_windows.py (fake PowerShell) until they're tried on the PC. Linux is untested.
 """
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 
@@ -107,14 +112,38 @@ def notify(text: str, title: str = "Iris") -> None:
 
 
 # --- opening apps and links --------------------------------------------------------------
+def _ps_lines(script: str, env: dict | None = None, timeout: int = 20) -> list[str]:
+    """Run a PowerShell script (Windows) and return its non-empty output lines ([] if it fails)."""
+    try:
+        out = subprocess.run(_PS + [script], capture_output=True, text=True, timeout=timeout,
+                             env=dict(os.environ, **(env or {})), creationflags=_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if out.returncode != 0:
+        return []
+    return [line.strip() for line in (out.stdout or "").splitlines() if line.strip()]
+
+
 _APP_FOLDERS = ["/Applications", "/Applications/Utilities", "/System/Applications",
                 "/System/Applications/Utilities", "/System/Library/CoreServices/Applications", "~/Applications"]
 _apps: list[str] | None = None
 
 
+_win_app_ids: dict[str, str] = {}      # Windows: app name -> its Start menu id (opens desktop and Store apps alike)
+
+
 def installed_apps(refresh: bool = False) -> list[str]:
-    """Names of the installed apps (macOS only; [] elsewhere)."""
+    """Names of the installed apps (macOS: the Applications folders; Windows: the Start menu; [] on Linux)."""
     global _apps
+    if IS_WIN:
+        if _apps is None or refresh:
+            _win_app_ids.clear()
+            for line in _ps_lines("Get-StartApps | ForEach-Object { $_.Name + \"`t\" + $_.AppID }", timeout=30):
+                name, _, app_id = line.partition("\t")
+                if name and app_id and not re.search(r"\b(uninstall|readme|help|documentation)\b", name, re.I):
+                    _win_app_ids.setdefault(name.strip(), app_id.strip())
+            _apps = sorted(_win_app_ids)
+        return _apps
     if not IS_MAC:
         return []
     if _apps is None or refresh:
@@ -138,7 +167,14 @@ def open_app(name: str) -> bool:
     if IS_MAC:
         proc = _run(["open", "-a", name], timeout=15)
     elif IS_WIN:
-        proc = _run(_PS + ["Start-Process -FilePath $env:IRIS_APP"], {"IRIS_APP": name}, timeout=15)
+        if _apps is None:
+            installed_apps()
+        app_id = _win_app_ids.get(name)
+        if app_id:       # the Start menu's own way to open it (works for Store apps like Spotify too)
+            proc = _run(_PS + ["Start-Process -FilePath ('shell:AppsFolder\\' + $env:IRIS_APP_ID)"],
+                        {"IRIS_APP_ID": app_id}, timeout=15)
+        else:
+            proc = _run(_PS + ["Start-Process -FilePath $env:IRIS_APP"], {"IRIS_APP": name}, timeout=15)
     else:
         from shutil import which
         exe = which(name) or which(name.lower().replace(" ", "-"))
@@ -173,7 +209,11 @@ def app_running(script: str = "App.py") -> bool:
 
 # --- choosing a voice ----------------------------------------------------------------------
 def installed_voices() -> list[str]:
-    """Names of the installed voices (macOS only; [] elsewhere or if it cannot tell)."""
+    """Names of the installed voices ([] on Linux or if it cannot tell)."""
+    if IS_WIN:
+        return _ps_lines("Add-Type -AssemblyName System.Speech; "
+                         "(New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | "
+                         "Where-Object { $_.Enabled } | ForEach-Object { $_.VoiceInfo.Name }")
     if not IS_MAC:
         return []
     try:
@@ -191,11 +231,69 @@ def installed_voices() -> list[str]:
 
 def pick_voice(preferences: list[str]) -> str:
     """The first preferred voice that is installed. "" means: use the system's default voice.
-    On Windows the first preference is returned (an unknown name falls back to the default)."""
-    if IS_WIN:
+    If the voices can't be listed on Windows, the first preference is returned (an unknown name falls back to
+    the default voice)."""
+    voices = installed_voices()
+    if IS_WIN and not voices:
         return preferences[0] if preferences else ""
-    have = {v.lower(): v for v in installed_voices()}
+    have = {v.lower(): v for v in voices}
     for wanted in preferences:
         if wanted.lower() in have:
             return have[wanted.lower()]
     return ""
+
+
+# --- pictures: the screen, and making big pictures smaller ---------------------------------------
+_WIN_CAPTURE = r"""
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Iris -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void][Iris.Dpi]::SetProcessDPIAware()
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+$bmp.Save($env:IRIS_OUT, [System.Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose(); $bmp.Dispose()
+"""
+
+_WIN_SHRINK = r"""
+Add-Type -AssemblyName System.Drawing
+$img = [System.Drawing.Image]::FromFile($env:IRIS_IN)
+$side = [int]$env:IRIS_SIDE
+$scale = [Math]::Min(1.0, $side / [Math]::Max($img.Width, $img.Height))
+$w = [int]($img.Width * $scale); $h = [int]($img.Height * $scale)
+$bmp = New-Object System.Drawing.Bitmap $w, $h
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$g.DrawImage($img, 0, 0, $w, $h)
+$bmp.Save($env:IRIS_OUT, [System.Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose(); $bmp.Dispose(); $img.Dispose()
+"""
+
+
+def can_capture_screen() -> bool:
+    return IS_MAC or IS_WIN
+
+
+def capture_screen(out_path: str) -> bool:
+    """Save a PNG of the main screen to out_path. False if it couldn't."""
+    if IS_MAC:
+        cmd, env = ["screencapture", "-x", "-m", "-t", "png", out_path], {}
+    elif IS_WIN:
+        cmd, env = _PS + [_WIN_CAPTURE], {"IRIS_OUT": out_path}
+    else:
+        return False
+    proc = _run(cmd, env, timeout=20)
+    return bool(proc and proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0)
+
+
+def shrink_image(in_path: str, side: int, out_path: str) -> bool:
+    """Save a PNG copy of a picture at most `side` px on its longest side. False if this system can't."""
+    if IS_MAC:
+        cmd, env = ["sips", "-s", "format", "png", "-Z", str(side), in_path, "--out", out_path], {}
+    elif IS_WIN:
+        cmd, env = _PS + [_WIN_SHRINK], {"IRIS_IN": in_path, "IRIS_SIDE": str(side), "IRIS_OUT": out_path}
+    else:
+        return False
+    proc = _run(cmd, env, timeout=20)
+    return bool(proc and proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0)

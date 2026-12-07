@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -158,12 +157,10 @@ def capture() -> bytes:
     folder = Path(tempfile.mkdtemp(prefix="iris-screen-"))
     shot = folder / "screen.png"
     try:
-        done = subprocess.run(["screencapture", "-x", "-m", "-t", "png", str(shot)],
-                              capture_output=True, timeout=15)
-        if done.returncode != 0 or not shot.exists() or shot.stat().st_size == 0:
+        if not system.capture_screen(str(shot)):
             raise RuntimeError("the screen could not be captured")
-        subprocess.run(["sips", "-Z", str(MAX_SIDE), str(shot)], capture_output=True, timeout=15)
-        return shot.read_bytes()
+        small = folder / "small.png"
+        return (small if system.shrink_image(str(shot), MAX_SIDE, str(small)) else shot).read_bytes()
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
@@ -206,8 +203,8 @@ def look_at_screen(question: str = "") -> str:
     if not enabled():
         return ("Error: Screen awareness is off. You can turn it on in the SETTINGS tab, under Screen. "
                 "Tell the user that.")
-    if not system.IS_MAC:
-        return "Error: Looking at the screen only works on a Mac for now."
+    if not system.can_capture_screen():
+        return "Error: Looking at the screen only works on a Mac or Windows PC for now."
     if has_permission() is False:
         _ask_permission()
         return ("Error: macOS hasn't given me permission to see the screen yet. Open System Settings, "

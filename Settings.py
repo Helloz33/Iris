@@ -36,6 +36,8 @@ DEFAULTS = {
     "quiet_hours": [],                 # [{"days": ["MO", ...], "start": "08:00", "end": "15:00"}, ...]
     "screen_on": False,                # screen awareness: may look at the screen when asked (Tools/screen.py)
     "model_idle_minutes": Config.MODEL_IDLE_MINUTES,   # free the model's memory after this long idle; -1 = never
+    "hearing": "local",                # "local" = Whisper on this computer; "google" = Google's online service
+    "whisper_model": "base.en",        # tiny.en / base.en / small.en (bigger = more accurate, more memory)
     "canvas_url": "",                  # the school's Canvas site, https://<school>.instructure.com (Tools/canvas.py)
     "canvas_token": "",                # a Canvas personal access token: read-only use, never sent back to the UI
 }
@@ -186,6 +188,16 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
             value = str(value).strip()
             if value and (len(value) < 10 or len(value) > 200 or re.search(r"\s", value)):
                 return {}, "That does not look like a Tavily key (it has no spaces and usually starts with tvly-).", []
+        elif key == "hearing":
+            if value not in ("local", "google"):
+                return {}, "Hearing is either on this computer (local) or Google.", []
+        elif key == "whisper_model":
+            from Tools.speech_to_text import MODELS
+            if value not in MODELS:
+                return {}, "Pick one of the listed hearing models.", []
+            from Tools import speech_to_text
+            if not speech_to_text.is_downloaded(value):
+                notes.append(f"The {value} hearing model downloads the first time Iris listens (one time, needs internet).")
         elif key == "canvas_url":
             from Tools import canvas
             value = str(value).strip()
@@ -310,9 +322,18 @@ def installed_models() -> list[dict]:
 def _screen_status() -> dict:
     try:
         from Tools import screen, system
-        return {"supported": system.IS_MAC, "permission": screen.has_permission()}
+        return {"supported": system.can_capture_screen(), "permission": screen.has_permission()}
     except Exception:
         return {"supported": False, "permission": None}
+
+
+def _hearing_models() -> list[dict]:
+    try:
+        from Tools import speech_to_text as stt
+        sizes = {"tiny.en": "75 MB", "base.en": "145 MB", "small.en": "480 MB"}
+        return [{"name": m, "size": sizes[m], "downloaded": stt.is_downloaded(m)} for m in stt.MODELS]
+    except Exception:
+        return []
 
 
 def view(with_options: bool = True) -> dict:
@@ -327,6 +348,7 @@ def view(with_options: bool = True) -> dict:
         "key": {"saved": bool(key), "from_env": bool(not key and _ENV_TAVILY),
                 "ends": key[-4:] if key else (_ENV_TAVILY[-4:] if _ENV_TAVILY else "")},
         "canvas": {"token_saved": bool(canvas_token), "ends": canvas_token[-4:] if canvas_token else ""},
+        "hearing_models": _hearing_models(),
         "model_in_use": Config.MODEL,
         "idle_choices": IDLE_CHOICES,
         "env_model": _ENV_MODEL,

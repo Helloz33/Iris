@@ -29,7 +29,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 import tempfile
 import threading
 import urllib.error
@@ -42,6 +41,7 @@ from pathlib import Path
 import Config
 import Llm
 import paths
+from Tools import system
 
 TIMEOUT = 20                  # seconds per request
 MAX_PAGES = 10                # pages of one paginated answer
@@ -448,18 +448,14 @@ def _image(src: str) -> bytes | None:
 
 
 def _shrink(data: bytes) -> bytes:
-    """Make a big picture smaller with macOS's sips, when it's there (it isn't on Windows: sent as is)."""
-    if not shutil.which("sips"):
-        return data
+    """Make a big picture smaller (macOS: sips; Windows: .NET drawing). Sent as is if that isn't possible."""
     folder = Path(tempfile.mkdtemp(prefix="iris-canvas-"))
     try:
         pic = folder / "agenda.img"
         pic.write_bytes(data)
         out = folder / "agenda.png"
-        done = subprocess.run(["sips", "-s", "format", "png", "-Z", str(IMAGE_SIDE), str(pic), "--out", str(out)],
-                              capture_output=True, timeout=20)
-        return out.read_bytes() if done.returncode == 0 and out.exists() else data
-    except (OSError, subprocess.SubprocessError):
+        return out.read_bytes() if system.shrink_image(str(pic), IMAGE_SIDE, str(out)) else data
+    except OSError:
         return data
     finally:
         shutil.rmtree(folder, ignore_errors=True)

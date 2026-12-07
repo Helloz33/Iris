@@ -41,7 +41,7 @@ except ImportError:
 Config.load_saved()                # what was changed in the SETTINGS tab
 
 PORT = 8765
-ITERATION = "V0.9.2"
+ITERATION = "V0.9.3"
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -357,7 +357,8 @@ _SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home
                   "auto_listen": "listen on start", "voice": "voice", "model": "model",
                   "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours",
                   "screen_on": "screen awareness", "model_idle_minutes": "free model memory",
-                  "canvas_url": "Canvas address", "canvas_token": "Canvas token"}
+                  "canvas_url": "Canvas address", "canvas_token": "Canvas token",
+                  "hearing": "hearing", "whisper_model": "hearing model"}
 
 
 def save_settings(changes: dict) -> None:
@@ -370,6 +371,8 @@ def save_settings(changes: dict) -> None:
     if changes.keys() != {"quiet_on"}:
         hub.add_log("settings", "RUN", f"changed: {detail}", "ok")
     session.check_quiet()
+    if {"hearing", "whisper_model"} & set(changes):
+        threading.Thread(target=warm_hearing, daemon=True).start()
     hub.emit(hub.snapshot())
     hub.emit(pulse())
     hub.emit(Settings.view())
@@ -384,6 +387,26 @@ def free_model() -> None:
               "notes": ["Freed. The next answer takes a few seconds longer while the model loads."] if ok else []})
     if ok:
         hub.add_log("free_model", "RUN", Config.MODEL, "ok")
+
+
+def warm_hearing() -> None:
+    """Load the local Whisper model in the background (downloading it once, the first time), so the first
+    thing you say isn't slow."""
+    from Tools import speech_to_text as stt
+    values = Settings.current()
+    if values.get("hearing") != "local":
+        return
+    name = values.get("whisper_model", stt.DEFAULT_MODEL)
+    fresh = not stt.is_downloaded(name)
+    if fresh:
+        hub.toast(f"Downloading the hearing model ({name}) once. Until it's ready, Google does the hearing.")
+    try:
+        stt.model(name)
+        hub.add_log("hearing", "VOICE", f"Whisper {name} ready" + (" (downloaded)" if fresh else ""), "ok")
+        if fresh:
+            hub.toast("The hearing model is ready: what you say now stays on this computer.")
+    except Exception as exc:
+        hub.add_log("hearing", "VOICE", f"Whisper {name} not available", str(exc)[:80])
 
 
 def canvas_test() -> None:
@@ -750,6 +773,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=session.watch_session, daemon=True, name="session-watch").start()
     threading.Thread(target=session.watch_tasks, daemon=True, name="task-watch").start()
     threading.Thread(target=session.watch_daily, daemon=True, name="daily-watch").start()
+    threading.Thread(target=warm_hearing, daemon=True, name="hearing-warm").start()
     threading.Thread(target=session.watch_pulse, daemon=True, name="pulse").start()
     yield
     session.save_memory("app closed", wait=True)

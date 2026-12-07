@@ -78,7 +78,7 @@ Everything from V0.5 (memory, personality, clock, search), plus:
 
 - **A SETTINGS tab.** Change things without editing code:
   - **General:** her name (the wake phrase follows it), how she addresses you ("sir", your name, or nothing), your home town for the weather, and whether she starts listening when the window opens.
-  - **Voice:** any voice installed on your computer, with a PREVIEW button.
+  - **Voice:** any voice installed on your computer, with a PREVIEW button, and **Hearing**: on this computer (Whisper, the default) or Google, plus the hearing model size.
   - **Quiet mode:** the switch and your quiet hours (see below).
   - **Screen:** the screen awareness switch (see below). Off until you turn it on.
   - **Connections:** your school's Canvas address and an access token, with a TEST button (see below).
@@ -89,6 +89,7 @@ Everything from V0.5 (memory, personality, clock, search), plus:
 - **Screen awareness.** Turn it on in SETTINGS > Screen, then ask "what's on my screen?", "what does this error say?" or "what am I looking at?". Iris takes one picture of your main screen only when you ask, shows it to the model on your computer, and throws it away: it is never saved or uploaded. While the switch is on, a gold SCREEN badge sits under the eye and pulses while she looks. Answers take about 15 to 20 seconds. She says "I can't tell" rather than guess at tiny text. She also jots down a few short notes of the important things she saw (dates, deadlines, numbers, names, errors, never passwords or codes), so follow-ups like "when was that quiz again?" or "what was due Monday on that page?" are answered in a few seconds without a new picture. The notes stay only in the current conversation: they are never written to disk, never put in long-term memory, and are gone when the conversation ends. macOS asks for Screen Recording permission the first time (see Troubleshooting).
 - **Canvas.** Connect your school's Canvas in SETTINGS > Connections (the address, like yourschool.instructure.com, and a token from Canvas: Account > Settings > New Access Token). Say "check Canvas" (Iris also checks once each morning while she's open) and she looks for upcoming assignments, quizzes and discussions you haven't turned in, each class's current agenda (found in the course's pages or Modules, or on its home page when the teacher posts work there), tests and due dates on your teachers' Canvas calendars, and last week's announcements. Agendas made as pictures are read by the vision model on your computer. For each new item she asks yes or no before adding it as a task ("Act II quiz (English 10 Honors), due Tue Dec 1"), with a starting estimate you can change. Something you said no to isn't asked again. Work due today is left out (too late to plan time for it); work due tomorrow is planned for today. Missing (past-due) work is left out. You can also paste a page link: "read this agenda https://...". Iris only reads Canvas; she can't change or submit anything.
 - **A weekly briefing.** "What's my week look like?" or "weekly briefing": what's due, tests and quizzes, your busiest day, anything getting urgent, and Canvas items waiting for a yes or no. Every date and number comes from your data, not from the model. It also lists what's planned for your weekly goals ("Physics self-study 2 hours (Monday and Thursday)"). On Sunday evening, if she's open, Iris first plans the week (your goals go into free time, like "plan my week"), then gives the briefing by herself (as text in quiet mode), including anything that didn't fit.
+- **Hearing on your computer (local Whisper).** What you say is turned into text on your own computer by Whisper (faster-whisper), not sent to Google. It's told to expect words like "Iris" and "Canvas", and writes times the way the schedule understands ("6:10 PM"). The model (base.en, about 145 MB; tiny.en and small.en are in SETTINGS > Voice) downloads once, the first time the app starts with internet; until then, and whenever it can't load, Google hears that phrase instead. Diagnostics has a Hearing line.
 - **Free the model's memory when idle.** The model uses about 6 GB while it is loaded. SETTINGS > Model & keys sets how long it stays loaded after the last answer (1 minute to 1 hour, or never), and "Free it now" unloads it at once. The next answer after that takes a few seconds longer while it loads.
 - **A hologram eye.** The centre of the window is the iris of an eye with rings orbiting it. It shows what Iris is doing: cyan on standby, green listening, violet thinking, gold speaking, red when she is waiting for your yes or no. Around it: today's schedule, open tasks, running timers, and CPU and memory use.
 - **Live weather.** "What's the temperature in Baden, PA right now?", "is it going to rain tomorrow?". The answer comes from a weather service (Open-Meteo, free, no key) in about a second, not from a web search. Set `HOME_PLACE = "Baden, PA"` in `Config.py` and "what's the weather?" works without naming the town. Fahrenheit in the US, Celsius elsewhere.
@@ -340,6 +341,20 @@ launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
 
 Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
 
+## What's new in V0.9.3
+
+- **Local hearing** (`Tools/speech_to_text.py`): your voice is turned into text on your computer with Whisper
+  (faster-whisper, base.en by default: about half a second a phrase), told to expect "Iris", "Canvas" and school words.
+  Times and numbers are cleaned up ("6.10 to 6.40pm" -> "6:10 to 6:40 pm", "twenty-five" -> 25). SETTINGS > Voice
+  picks Hearing (this computer or Google) and the model size; the model downloads by itself the first time. If it
+  can't load, that phrase goes to Google. Diagnostics has a Hearing line.
+- **Schedule questions read the real schedule**: "how is my schedule looking today?", "what do I have tomorrow?",
+  "what does my day look like on Friday?" are answered directly (for today: what's still to come), never by the model.
+- **Windows parity**: opening apps from the Start menu (Store apps too), the Windows voice list in SETTINGS, screen
+  awareness on Windows, and Canvas agenda pictures made smaller on Windows.
+- New tests: `tests/test_hearing.py`, `tests/test_day.py`, `tests/test_windows.py` (a fake PowerShell). The V0.8
+  behaviour check still gives the same 472 results.
+
 ## What's new in V0.9.2
 
 - **Canvas connection** (`Tools/canvas.py`): SETTINGS > Connections, "check Canvas", a morning check, agenda pages read
@@ -448,7 +463,7 @@ Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset wh
 - Task estimates are only as good as your guesses: report progress so the plan stays honest.
 - Speech recognition (Google) sometimes mishears times; say "from 6:10 to 6:40 PM" in one go.
 - The CALL button is still a placeholder.
-- Screen awareness sees only the main screen, works on a Mac only, and can misread small icons or text.
+- Screen awareness sees only the main screen, works on a Mac or a Windows PC (not Linux yet), and can misread small icons or text.
 - Canvas agendas are read by a small model: it can misread a date. Check the date in each yes/no popup. Pages without "agenda" in their title aren't found automatically (paste the link instead). Grades aren't read. On a school network that checks https traffic, agenda pictures only download with the `truststore` package installed (it's in requirements.txt).
 - Windows and Linux support (`Tools/system.py`) is untested; macOS is the supported platform.
 

@@ -11,6 +11,7 @@ import Memory
 import Strings
 import Personality
 from Schedule import (
+    day_summary,
     find_rename_target,
     is_confirmation,
     parse_add_request,
@@ -346,7 +347,8 @@ def phrase(result: str) -> str:
 def quick_reply(user_text: str) -> str | None:
     """The direct-path reply for this request, or None if the model should handle it."""
     return (_quick_quiet(user_text) or _quick_canvas(user_text) or _quick_briefing(user_text)
-            or _quick_timer(user_text) or _quick_schedule(user_text) or _quick_when(user_text)
+            or _quick_timer(user_text) or _quick_day(user_text) or _quick_schedule(user_text)
+            or _quick_when(user_text)
             or _quick_open(user_text) or _quick_weather(user_text) or _quick_screen(user_text))
 
 
@@ -368,6 +370,38 @@ def _quick_canvas(user_text: str) -> str | None:
     mark_untrusted()                                    # Canvas is outside content
     result = str(FUNCTIONS["check_canvas"](link=link.group(0).rstrip(".,)") if link else ""))
     return result.removeprefix("Error: ")
+
+
+_DAY_WORD = (r"(?P<day>today|tonight|tomorrow|(?:on\s+)?(?:this\s+|next\s+)?"
+             r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))")
+_PLAN = r"(?:schedule|day|calendar|agenda|plan|plans)"
+_DAY_ASK = re.compile(
+    _LEAD + r"(?:"
+    # how's my schedule looking today / how does my day look tomorrow / what's my day like
+    r"(?:how's|hows|how\s+is|how\s+does|how\s+do|what's|whats|what\s+is|what\s+does)\s+(?:my|the)\s+" + _PLAN
+    + r"(?:\s+(?:for|on))?(?:\s+" + _DAY_WORD + r")?(?:\s+(?:look|looking|looks|like|look\s+like|seem))*"
+    r"(?:\s+(?:for|on))?(?:\s+" + _DAY_WORD.replace("?P<day>", "?P<day2>") + r")?"
+    # what's on my schedule (today) / what's on today
+    r"|(?:what's|whats|what\s+is|anything)\s+on\s+(?:my\s+" + _PLAN + r"\s*)?(?:for\s+)?"
+    + _DAY_WORD.replace("?P<day>", "?P<day3>") + r"?"
+    # what do I have (going on / planned) today
+    r"|what\s+(?:do\s+i\s+have|have\s+i\s+got|i\s+got|am\s+i\s+doing)(?:\s+(?:going\s+on|planned|scheduled|on))?\s+"
+    + _DAY_WORD.replace("?P<day>", "?P<day4>")
+    + r")\s*[.?!]*$", re.I)
+
+
+def _quick_day(user_text: str) -> str | None:
+    """'How is my schedule looking today?', 'what do I have tomorrow?' -> read from the real schedule."""
+    found = _DAY_ASK.match(" ".join((user_text or "").split()))
+    if not found:
+        return None
+    day = next((found.group(g) for g in ("day", "day2", "day3", "day4") if found.group(g)), "today")
+    day = re.sub(r"^(?:on\s+)?(?:this\s+|next\s+)?", "", day.lower())
+    day = "today" if day == "tonight" else day
+    try:
+        return day_summary(day) or None
+    except Exception:
+        return None
 
 
 def _quick_briefing(user_text: str) -> str | None:

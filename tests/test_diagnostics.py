@@ -29,6 +29,7 @@ D.check_ollama = lambda: D._result("ollama", "Ollama", "fail", "Not reachable.",
 D.check_model = D.check_reply = D.check_embeddings = lambda: (_ for _ in ()).throw(AssertionError("should be skipped"))
 D.check_microphone = lambda busy=False: (_ for _ in ()).throw(RuntimeError("boom"))   # a crashing check
 D.check_voice, D.check_internet = ok("voice", "Voice"), ok("net", "Internet")
+D.check_hearing = ok("hearing", "Hearing")          # never the real model in tests
 seen = []
 results = D.run(on_result=seen.append)
 assert [r["name"] for r in results] == D.CHECK_NAMES and seen == results

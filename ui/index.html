@@ -392,6 +392,10 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
         <div class="field"><span class="flabel">Hear it</span>
           <div><button type="button" class="btn" id="s-preview"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>PREVIEW</button>
           <small>Better voices: System Settings &gt; Accessibility &gt; Spoken Content &gt; System Voice &gt; Manage Voices. Then reopen this tab.</small></div></div>
+        <div class="field"><label for="s-hearing">Hearing</label>
+          <div><select class="in" id="s-hearing"><option value="local">On this computer (Whisper, private)</option><option value="google">Google (online)</option></select><small id="s-hearing-note">How what you say is turned into text.</small></div></div>
+        <div class="field"><label for="s-wmodel">Hearing model</label>
+          <div><select class="in" id="s-wmodel"></select><small>Bigger hears better but uses more memory. It downloads once, the first time.</small></div></div>
         <div class="sfoot"><span class="sstat" id="st-voice" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
       </form>
 
@@ -820,6 +824,10 @@ function renderSettings(m){setData=m;const v=m.values;$('#setLoad').textContent=
   const vs=m.voices||[],vsel=$('#s-voice');
   vsel.innerHTML=`<option value="">Automatic (${esc(m.voice_in_use||'system voice')})</option>`+vs.map(n=>`<option${n===v.voice?' selected':''}>${esc(n)}</option>`).join('');
   if(v.voice&&!vs.includes(v.voice))vsel.insertAdjacentHTML('beforeend',`<option selected>${esc(v.voice)}</option>`);
+  $('#s-hearing').value=v.hearing||'local';
+  const hm=m.hearing_models||[];
+  $('#s-wmodel').innerHTML=hm.map(x=>`<option value="${esc(x.name)}"${x.name===v.whisper_model?' selected':''}>${esc(x.name)} (${esc(x.size)}${x.downloaded?', downloaded':''})${x.name===(m.defaults.whisper_model||'')?' (default)':''}</option>`).join('');
+  $('#s-hearing-note').textContent=(v.hearing||'local')==='local'?'What you say stays on this computer. If the model isn\'t ready, Google hears that phrase instead.':'What you say is sent to Google to be turned into text.';
   $('#s-voice-note').textContent=vs.length?vs.length+' voices installed on this computer.':'This computer did not list its voices; the automatic choice is used.';
   const ms=m.models||[],msel=$('#s-model'),envm=m.env_model;
   msel.innerHTML=`<option value="">Default (${esc(envm)})</option>`+ms.map(x=>`<option value="${esc(x.name)}"${x.name===v.model?' selected':''}${x.tools===false?' disabled':''}>${esc(x.name)}${x.tools===false?'  (cannot use tools)':x.vision?'  (tools + vision)':''}</option>`).join('');
@@ -850,7 +858,7 @@ let lookTimer=null;
 function screenLook(){const b=$('#scrbadge');b.classList.add('look');$('#scrText').textContent='LOOKING AT YOUR SCREEN';
   clearTimeout(lookTimer);lookTimer=setTimeout(()=>{b.classList.remove('look');$('#scrText').textContent='SCREEN AWARE // ASK TO LOOK'},20000)}
 function screenNote(s,on){const n=$('#s-screen-note');s=s||{};
-  n.textContent=s.supported===false?'Only works on a Mac for now.':
+  n.textContent=s.supported===false?'Only works on a Mac or Windows PC for now.':
     on&&s.permission===false?'macOS has not allowed it yet: System Settings > Privacy & Security > Screen & System Audio Recording.':
     on?'On: Iris looks only when you ask about your screen. The SCREEN badge lights up while she looks.':'Off: Iris never looks at your screen.'}
 function applyQuiet(q){if(!q)return;quietState=q;const b=$('#b-quiet');
@@ -863,7 +871,7 @@ function applyQuiet(q){if(!q)return;quietState=q;const b=$('#b-quiet');
 $('#sc-general').addEventListener('submit',e=>{e.preventDefault();saveCard('general',{name:$('#s-name').value,user_address:$('#s-addr').value,home_place:$('#s-place').value,auto_listen:swOn($('#s-auto'))})});
 $('#s-name').addEventListener('input',()=>{$('#s-wake').textContent=$('#s-name').value.trim()||'?'});
 $('#s-auto').onclick=()=>swSet($('#s-auto'),!swOn($('#s-auto')));
-$('#sc-voice').addEventListener('submit',e=>{e.preventDefault();saveCard('voice',{voice:$('#s-voice').value})});
+$('#sc-voice').addEventListener('submit',e=>{e.preventDefault();const ch={voice:$('#s-voice').value,hearing:$('#s-hearing').value};if($('#s-wmodel').value)ch.whisper_model=$('#s-wmodel').value;saveCard('voice',ch)});
 $('#s-preview').onclick=()=>{send({type:'preview_voice',voice:$('#s-voice').value});stat('voice','Playing a sample...')};
 $('#sc-model').addEventListener('submit',e=>{e.preventDefault();const ch={model:$('#s-model').value,model_idle_minutes:Number($('#s-idle').value)},k=$('#s-key').value.trim();if(k)ch.tavily_key=k;saveCard('model',ch)});
 $('#s-key-del').onclick=()=>saveCard('model',{tavily_key:''});

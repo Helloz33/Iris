@@ -109,26 +109,37 @@ screen.has_permission = lambda: True
 screen.model_sees = lambda model=None: False
 assert "can't read images" in screen.look_at_screen("what's on my screen?")
 screen.model_sees = lambda model=None: True
-system.IS_MAC = False
-assert "only works on a Mac" in screen.look_at_screen("what's on my screen?")
-system.IS_MAC = True
+real_can = system.can_capture_screen
+system.can_capture_screen = lambda: False                 # Linux: not yet
+assert "only works on a Mac or Windows" in screen.look_at_screen("what's on my screen?")
+system.can_capture_screen = real_can
 
-# The real capture leaves nothing behind (screencapture and sips replaced).
-import importlib, subprocess
+# The real capture leaves nothing behind (the system's capture and shrink replaced).
+import importlib
 real = importlib.reload(screen)       # the real capture() again
 made = []
+real_capture, real_shrink = system.capture_screen, system.shrink_image
 
 
-def fake_run(cmd, **kw):
-    if cmd[0] == "screencapture":
-        Path(cmd[-1]).write_bytes(b"PNG")
-        made.append(Path(cmd[-1]))
-    return SimpleNamespace(returncode=0)
+def fake_capture(out):
+    Path(out).write_bytes(b"BIG")
+    made.append(Path(out))
+    return True
 
 
-real.subprocess.run = fake_run
-assert real.capture() == b"PNG" and made and not made[0].exists() and not made[0].parent.exists()
-real.subprocess.run = subprocess.run
+def fake_shrink(src, side, out):
+    Path(out).write_bytes(b"PNG")
+    made.append(Path(out))
+    return True
+
+
+system.capture_screen, system.shrink_image = fake_capture, fake_shrink
+assert real.capture() == b"PNG" and len(made) == 2 and not any(m.exists() for m in made)
+assert not made[0].parent.exists()
+system.shrink_image = lambda src, side, out: False         # can't shrink: the full picture is sent
+made.clear()
+assert real.capture() == b"BIG" and not made[0].parent.exists()
+system.capture_screen, system.shrink_image = real_capture, real_shrink
 
 # Which sentences are screen questions.
 for yes in ["what's on my screen?", "What is on the screen", "read the error on my screen", "what am I looking at",

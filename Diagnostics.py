@@ -132,6 +132,30 @@ def check_microphone(mic_busy: bool = False) -> dict:
     return _result("mic", "Microphone", "ok", f"{name} is working.")
 
 
+def check_hearing() -> dict:
+    """Local Whisper: is the model downloaded, and how fast does it turn one second of audio into text?"""
+    import Settings
+    values = Settings.current()
+    if values.get("hearing") != "local":
+        return _result("hearing", "Hearing", "ok", "Google (online). SETTINGS > Voice can switch it to this computer.")
+    try:
+        from Tools import speech_to_text as stt
+    except Exception as exc:
+        return _result("hearing", "Hearing", "fail", f"Local hearing can't start ({_one_line(exc)}).",
+                       "pip install -r requirements.txt (it needs faster-whisper)")
+    name = values.get("whisper_model", stt.DEFAULT_MODEL)
+    if not stt.is_downloaded(name):
+        return _result("hearing", "Hearing", "warn", f"The {name} model isn't downloaded yet, so Google hears for now.",
+                       "Start the app with internet once: it downloads by itself.")
+    import numpy as np
+    start = time.time()
+    stt.transcribe(np.zeros(16000, dtype=np.float32), name)
+    took = time.time() - start
+    return _result("hearing", "Hearing", "ok" if took < 3 else "warn",
+                   f"On this computer (Whisper {name}), ready in {took:.1f} s.",
+                   "" if took < 3 else "Pick a smaller hearing model in SETTINGS > Voice.")
+
+
 def check_voice() -> dict:
     try:
         from Tools import system
@@ -229,6 +253,7 @@ def run(on_result=None, mic_busy: bool = False) -> list[dict]:
         ("reply", "Model answers", check_reply),
         ("embed", "Memory search", check_embeddings),
         ("mic", "Microphone", lambda: check_microphone(mic_busy)),
+        ("hearing", "Hearing", check_hearing),
         ("voice", "Voice", check_voice),
         ("net", "Internet", check_internet),
         ("search", "Web search key", check_search_key),
@@ -252,7 +277,7 @@ def run(on_result=None, mic_busy: bool = False) -> list[dict]:
     return results
 
 
-CHECK_NAMES = ["Ollama", "Model", "Model answers", "Memory search", "Microphone", "Voice", "Internet",
+CHECK_NAMES = ["Ollama", "Model", "Model answers", "Memory search", "Microphone", "Hearing", "Voice", "Internet",
                "Web search key", "Your data", "Disk space"]
 
 

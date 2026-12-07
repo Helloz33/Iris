@@ -45,6 +45,39 @@ def list_schedule(start_date: str = "", end_date: str = "") -> str:
     return "\n".join(lines)
 
 
+def day_summary(when: str = "today", now: datetime | None = None) -> str:
+    """A day's schedule to say out loud: 'Still today: Club until 6 PM, then ...'. For today, only what isn't over."""
+    now = now or datetime.now()
+    try:
+        data = _load()
+        day = _to_date(when or "today", now.date())
+    except (ValueError, RuntimeError):
+        return ""
+    items = sorted((ev for ev in data["events"] if _shows(data, ev, day)), key=lambda ev: _to_min(ev["start"]))
+    is_today = day == now.date()
+    if is_today:
+        items = [ev for ev in items if _to_min(ev["end"]) > now.hour * 60 + now.minute]
+    label = ("today" if is_today else "tomorrow" if day == now.date() + timedelta(days=1)
+             else f"on {day:%A}" if 0 < (day - now.date()).days < 7 else f"on {day:%A, %B} {day.day}")
+    off = _off(data, day)
+    lead = f"{label[0].upper()}{label[1:]} is a day off ({off}). " if off else ""
+    if not items:
+        if is_today and any(_shows(data, ev, day) for ev in data["events"]):
+            return lead + "That's everything for today: nothing else is scheduled."
+        return lead + f"Nothing is scheduled {label}."
+
+    def said(ev) -> str:
+        start, end = _to_min(ev["start"]), _to_min(ev["end"])
+        if is_today and start <= now.hour * 60 + now.minute:
+            return f"{ev['title']} until {_fmt(end)}"
+        return f"{ev['title']} at {_fmt(start)}"
+
+    parts = [said(ev) for ev in items]
+    first = "Still today" if is_today else label[0].upper() + label[1:]
+    text = ", then ".join(parts) if len(parts) <= 3 else ", ".join(parts[:-1]) + ", and " + parts[-1]
+    return lead + f"{first}: {text}."
+
+
 def add_event(
     title: str,
     start: str,
