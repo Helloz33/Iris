@@ -8,16 +8,21 @@ keeps following Config.py (and .env: IRIS_MODEL and TAVILY_API_KEY still work).
     save(changes)        check and store changes -> (ok, message, notes)
     quiet_now(now=None)  (is quiet mode on right now?, why, until when)
     view()               what the SETTINGS tab shows (the web search key and Canvas token are never sent back)
+
+Keys (the web search key, the Canvas token) are kept in Keychain / Credential Manager (Secrets.py), not in the
+file. Keys still in an older settings.json are moved there the first time it is read.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import sys
 import threading
 from datetime import datetime, timedelta
 
 import Config
+import Secrets
 import paths
 
 DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]          # index = date.weekday()
@@ -40,7 +45,10 @@ DEFAULTS = {
     "whisper_model": "base.en",        # tiny.en / base.en / small.en (bigger = more accurate, more memory)
     "canvas_url": "",                  # the school's Canvas site, https://<school>.instructure.com (Tools/canvas.py)
     "canvas_token": "",                # a Canvas personal access token: read-only use, never sent back to the UI
+    "setup_done": False,               # the first-start setup (Setup.py, the wizard in the UI) was finished or skipped
 }
+# Not stored in settings.json but saved through the same SAVE buttons: school times live in the schedule.
+EXTRA = ("school",)
 SECRETS = ("tavily_key", "canvas_token")
 IDLE_CHOICES = [1, 5, 15, 30, 60, -1]
 _ENV_MODEL = Config.MODEL
@@ -89,13 +97,37 @@ def _apply(values: dict) -> None:
         os.environ.pop("TAVILY_API_KEY", None)
 
 
+def _write(stored: dict) -> None:
+    path = _file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(stored, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _with_secrets(stored: dict) -> dict:
+    """Every setting: the defaults, the file, and the keys from the password store."""
+    values = {**DEFAULTS, **stored}
+    if Secrets.available():
+        for name in SECRETS:
+            values[name] = Secrets.get(name) or stored.get(name, "")
+    return values
+
+
 def current() -> dict:
     """All settings. Cheap to call often: the file is only read again when it changed."""
     global _cache, _cache_mtime
     mtime = _mtime()
     with _lock:
         if _cache is None or mtime != _cache_mtime:
-            _cache = {**DEFAULTS, **_read()}
+            stored = _read()
+            if Secrets.move_from(stored):          # keys from an older settings.json -> the password store
+                try:
+                    _write(stored)
+                    mtime = _mtime()
+                except OSError:
+                    pass
+            _cache = _with_secrets(stored)
             _cache_mtime = mtime
             _apply(_cache)
         return dict(_cache)
@@ -139,6 +171,15 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
     """Check changes. -> (cleaned changes, error or "", notes for the user)."""
     clean, notes = {}, []
     for key, value in (changes or {}).items():
+        if key == "school":
+            from Schedule.school import check_school
+            if not isinstance(value, dict):
+                return {}, "School times are not valid.", []
+            days, start, end, error = check_school(value.get("days"), value.get("start", ""), value.get("end", ""))
+            if error:
+                return {}, error, []
+            clean[key] = {"days": days, "start": start, "end": end}
+            continue
         if key not in DEFAULTS:
             return {}, f"There is no setting called {key}.", []
         if key == "name":
@@ -165,7 +206,7 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
                     notes.append("The home town could not be checked right now (no internet?), so it was saved as typed.")
                 else:
                     notes.append(f"Home town found: {spot['name']}, {spot['region']}.".replace(", .", "."))
-        elif key in ("auto_listen", "quiet_on", "screen_on"):
+        elif key in ("auto_listen", "quiet_on", "screen_on", "setup_done"):
             if not isinstance(value, bool):
                 return {}, f"{key} must be on or off.", []
         elif key == "voice":
@@ -227,24 +268,28 @@ def save(changes: dict) -> tuple[bool, str, list[str]]:
     clean, error, notes = check(changes)
     if error:
         return False, error, []
+    school = clean.pop("school", None)
+    if school is not None:
+        from Schedule.school import set_school
+        ok, message = set_school(school["days"], school["start"], school["end"])
+        if not ok:
+            return False, message, []
     if not clean:
         return True, "", []
     with _lock:
         stored = _read()
         for key, value in clean.items():
-            if value == DEFAULTS[key]:
+            if key in SECRETS and Secrets.put(key, value):
+                stored.pop(key, None)          # kept in Keychain / Credential Manager, not in the file
+            elif value == DEFAULTS[key]:
                 stored.pop(key, None)          # back to the default: keep the file small
             else:
-                stored[key] = value
-        path = _file()
+                stored[key] = value            # (a key lands here only if there is no password store)
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(stored, indent=1), encoding="utf-8")
-            os.replace(tmp, path)
+            _write(stored)
         except OSError as exc:
             return False, f"Settings could not be saved ({exc.strerror or exc}).", []
-        _cache, _cache_mtime = {**DEFAULTS, **stored}, _mtime()
+        _cache, _cache_mtime = _with_secrets(stored), _mtime()
         _apply(_cache)
     if clean.get("screen_on"):
         notes.append(_screen_note())
@@ -327,6 +372,20 @@ def _screen_status() -> dict:
         return {"supported": False, "permission": None}
 
 
+def _school() -> dict | None:
+    try:
+        from Schedule.school import school_times
+        return school_times()
+    except Exception:
+        return None
+
+
+def needs_setup() -> bool:
+    """Show the first-start setup? Only on a fresh start: never once it was finished or skipped, and never for
+    someone who already used Iris (their settings.json exists from before the setup existed)."""
+    return not current()["setup_done"] and not _file().exists()
+
+
 def _hearing_models() -> list[dict]:
     try:
         from Tools import speech_to_text as stt
@@ -349,6 +408,8 @@ def view(with_options: bool = True) -> dict:
                 "ends": key[-4:] if key else (_ENV_TAVILY[-4:] if _ENV_TAVILY else "")},
         "canvas": {"token_saved": bool(canvas_token), "ends": canvas_token[-4:] if canvas_token else ""},
         "hearing_models": _hearing_models(),
+        "school": _school(),
+        "needs_setup": needs_setup(),
         "model_in_use": Config.MODEL,
         "idle_choices": IDLE_CHOICES,
         "env_model": _ENV_MODEL,
@@ -356,6 +417,8 @@ def view(with_options: bool = True) -> dict:
         "quiet": {"on": quiet, "why": why, "until": until},
         "screen": _screen_status(),
         "file": str(_file()).replace(os.path.expanduser("~"), "~"),
+        "keys_in": ("Keychain" if sys.platform == "darwin" else "Credential Manager" if sys.platform.startswith("win")
+                    else "the system's password store") if Secrets.available() else "settings.json",
     }
     if with_options:
         out["voices"] = installed_voices()

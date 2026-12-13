@@ -215,6 +215,33 @@ main{animation:jv-settle 1.4s cubic-bezier(.2,.8,.2,1) .25s backwards}
 #veil{position:fixed;inset:0;z-index:9998;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent var(--r),#05070b calc(var(--r) + 2px))}
 body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent calc(var(--r) - 70px),rgba(80,200,255,.18) calc(var(--r) - 6px),rgba(190,245,255,.95) var(--r),transparent calc(var(--r) + 14px));animation:jv-ringfade 1.65s ease-out both}
 @media(prefers-reduced-motion:reduce){:root{animation:none;--r:120vmax}main{animation:none}body::after{display:none}#veil{display:none}}
+/* V0.9.4: first-start setup (wizard) and the SCHOOL card */
+#wiz{z-index:45}
+#wiz [hidden]{display:none!important}
+.wz-box{width:100%;max-width:620px;max-height:calc(100vh - 32px);overflow-y:auto;padding:26px 28px}
+.wz-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}
+.wz-dots{display:flex;gap:6px}.wz-dots i{width:22px;height:3px;background:rgba(34,211,238,.18)}
+.wz-dots i.on{background:var(--cy);box-shadow:0 0 8px var(--cy)}.wz-dots i.done{background:rgba(34,211,238,.55)}
+.wz-h{font-family:'Orbitron',sans-serif;font-weight:500;font-size:19px;letter-spacing:.08em;color:#e6fbff;margin-bottom:6px}
+.wz-p{font-size:12.5px;color:var(--dim);line-height:1.6;margin-bottom:16px}
+.wz-f{margin-bottom:14px}.wz-f label,.wz-f .flabel{display:block;font-size:12px;color:var(--tx);margin-bottom:6px;padding-top:0}
+.wz-f small{display:block;font-size:10.5px;color:var(--dim);margin-top:5px;line-height:1.5}
+.wz-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.wz-row input[type=time]{width:auto;padding:6px 8px;color-scheme:dark}
+.wz-nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap}
+.wz-nav .sbtns{margin-left:auto}
+.wz-skip{background:none;border:0;color:var(--dim);font:inherit;font-size:10.5px;letter-spacing:.1em;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.wz-skip:focus-visible{outline:1px solid var(--cy);outline-offset:2px}
+.wz-card{border:1px solid rgba(34,211,238,.18);background:rgba(0,0,0,.3);padding:12px 14px;margin-bottom:12px;font-size:12px;line-height:1.55}
+.wz-card b{color:#e6fbff;font-weight:500}.wz-card.ok{border-color:rgba(74,222,128,.4)}.wz-card.warn{border-color:rgba(251,191,36,.45)}
+.wz-bar{height:6px;background:rgba(34,211,238,.12);margin-top:10px;overflow:hidden}.wz-bar span{display:block;height:100%;width:0;background:var(--cy);box-shadow:0 0 8px var(--cy);transition:width .3s}
+.wz-msg{font-size:11.5px;margin-top:8px;color:var(--dim);overflow-wrap:anywhere}.wz-msg.err{color:var(--rd)}.wz-msg.ok{color:var(--gr)}
+.wz-link{color:var(--cy);text-decoration:underline;text-underline-offset:3px}
+.wz-sum{display:grid;grid-template-columns:130px minmax(0,1fr);gap:6px 12px;font-size:12px}.wz-sum dt{color:var(--dim)}.wz-sum dd{margin:0;overflow-wrap:anywhere}
+.schl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:9px 0}
+.schl input[type=time]{width:auto;padding:5px 6px;color-scheme:dark}.schl .to{font-size:11px;color:var(--dim)}
+@media(max-width:560px){.wz-box{padding:20px 16px}.wz-sum{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.wz-bar span{transition:none}}
 </style>
 </head>
 <body class="font-mono text-[13px] min-h-screen">
@@ -443,6 +470,24 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
         <div class="sfoot"><span class="sstat" id="st-canvas" role="status"></span><span class="sbtns"><button type="button" class="btn" id="s-canvas-test">TEST</button><button class="btn solid" type="submit">SAVE</button></span></div>
       </form>
 
+      <form class="scard" id="sc-school" data-card="school" novalidate>
+        <div class="shead"><span class="sh-t">SCHOOL</span><span class="micro">TIMETABLE // 0xE7</span></div>
+        <p class="sdesc">Your school days and hours. Iris never plans study time during school, and fits everything else around it. Clubs and sports are separate events: add them by talking, like "add robotics Mondays 3 to 5 pm".</p>
+        <div class="flabel" style="padding-top:4px">School days and hours</div>
+        <div class="schl" id="s-school">
+          <div class="days" role="group" aria-label="School days" style="display:flex;gap:3px"></div>
+          <input class="in" type="time" id="s-school-start" aria-label="School starts"><span class="to">to</span><input class="in" type="time" id="s-school-end" aria-label="School ends">
+        </div>
+        <small id="s-school-note">No school days picked = no school in the schedule.</small>
+        <div class="sfoot"><span class="sstat" id="st-school" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
+      </form>
+
+      <div class="scard">
+        <div class="shead"><span class="sh-t">SETUP</span><span class="micro">FIRST_START // 0xE8</span></div>
+        <p class="sdesc">Go through the first-start setup again: your name, voice, home town, school, the model for this computer, and optional connections. Everything it asks can also be changed right here in SETTINGS.</p>
+        <div class="sfoot"><span class="sstat"></span><button type="button" class="btn" id="b-setup">RUN SETUP AGAIN</button></div>
+      </div>
+
       <div class="scard wide">
         <div class="shead"><span class="sh-t">DIAGNOSTICS</span><span class="micro">SELF_CHECK // 0xD1</span></div>
         <p class="sdesc">Checks Ollama, the model and how fast it answers, memory search, the microphone, the voice, the internet, the web search key, your data files and disk space.</p>
@@ -455,6 +500,17 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
 </section>
 </main>
 <div class="micro text-center pb-4">SANDBOX LOCKED // ALL WRITES REQUIRE CONFIRMATION</div>
+</div>
+
+<div id="wiz" class="hidden fixed inset-0 items-center justify-center p-4" style="background:rgba(2,4,8,.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)" role="dialog" aria-modal="true" aria-labelledby="wzTitle">
+  <div class="glass wz-box">
+    <div class="wz-top"><div class="micro" id="wzTag">SETUP // STEP 1 OF 7</div><div class="wz-dots" id="wzDots" aria-hidden="true"></div></div>
+    <div id="wzBody"></div>
+    <div class="wz-nav">
+      <button type="button" class="wz-skip" id="wzSkip">Skip setup</button>
+      <span class="sbtns"><button type="button" class="btn" id="wzBack">BACK</button><button type="button" class="btn solid" id="wzNext">NEXT</button></span>
+    </div>
+  </div>
 </div>
 
 <div id="modal" class="hidden fixed inset-0 z-40 items-center justify-center p-4" style="background:rgba(2,4,8,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -739,7 +795,8 @@ function on(m){
       $('#model').textContent=m.model;$('#iter').textContent=m.iteration;$('#sbx').textContent=m.sandbox;$('#files').textContent=m.files;
       calls=m.calls;counts=m.counts;pending=m.pending;logs=m.logs;started=m.started;setMem(m.memory);
       if(m.latency_ms)$('#lat').textContent=m.latency_ms+' ms';
-      if(m.quiet)applyQuiet(m.quiet);applyScreen(m.screen);setState(m.state);paint();renderLog();break;
+      if(m.quiet)applyQuiet(m.quiet);applyScreen(m.screen);setState(m.state);paint();renderLog();
+      if(m.needs_setup&&!wz&&!wizShown){wizShown=true;wizOpen()}break;
     case 'state':setState(m.state);break;
     case 'log':logs.unshift(m.entry);calls=m.calls;counts=m.counts;$('#files').textContent=m.files;setMem(m.memory);paint();renderLog();break;
     case 'memories':renderMem(m);break;
@@ -747,7 +804,9 @@ function on(m){
     case 'pulse':pulse(m);break;
     case 'diag':diag(m);break;
     case 'settings':renderSettings(m);break;
-    case 'settings_saved':settingsSaved(m);break;
+    case 'settings_saved':if(!wizSaved(m))settingsSaved(m);break;
+    case 'setup_info':wizInfo(m);break;
+    case 'pull':wizPull(m);break;
     case 'canvas_test':stat('canvas',m.text,m.ok?'ok':'err');break;
     case 'screen_look':screenLook();break;
     case 'notes':renderNotes(m);break;
@@ -806,7 +865,7 @@ setInterval(()=>{const up=Math.max(0,Math.floor(Date.now()/1000-started)),p=n=>S
 $('#clock').textContent=new Date().toLocaleTimeString('en-GB');paint();renderLog();
 try{lucide.createIcons()}catch(e){}
 /* ---- V0.9: SETTINGS tab + quiet mode ---- */
-let setData=null,setCard='',quietState={on:false,why:'',until:''};
+let wizShown=false,setData=null,setCard='',quietState={on:false,why:'',until:''};
 const DAYS=['MO','TU','WE','TH','FR','SA','SU'],DAYL={MO:'M',TU:'T',WE:'W',TH:'T',FR:'F',SA:'S',SU:'S'},DAYN={MO:'Monday',TU:'Tuesday',WE:'Wednesday',TH:'Thursday',FR:'Friday',SA:'Saturday',SU:'Sunday'};
 function swSet(el,on){el.setAttribute('aria-checked',on?'true':'false')}
 function swOn(el){return el.getAttribute('aria-checked')==='true'}
@@ -845,7 +904,8 @@ function renderSettings(m){setData=m;const v=m.values;$('#setLoad').textContent=
   $('#s-canvas-token').placeholder=cv.token_saved?'saved token ending in '+cv.ends:'paste a token';
   $('#s-canvas-note').textContent=cv.token_saved?'A token is saved. Paste a new one to replace it.':"In Canvas: Account > Settings > New Access Token. It's saved on this computer only and never shown again.";
   $('#s-canvas-del').hidden=!cv.token_saved;
-  $('#setWhere').textContent='SAVED IN '+m.file+' // NEVER UPLOADED';
+  schoolPaint(m.school);
+  $('#setWhere').textContent='SAVED IN '+m.file+' // KEYS IN '+(m.keys_in||'settings.json').toUpperCase()+' // NEVER UPLOADED';
 }
 function saveCard(card,changes){setCard=card;stat(card,'Saving...');send({type:'save_settings',changes})}
 function settingsSaved(m){const card=setCard||'general';
@@ -889,6 +949,110 @@ $('#s-screen').onclick=()=>{swSet($('#s-screen'),!swOn($('#s-screen')));stat('sc
 $('#sc-screen').addEventListener('submit',e=>{e.preventDefault();saveCard('screen',{screen_on:swOn($('#s-screen'))})});
 $('#sc-quiet').addEventListener('submit',e=>{e.preventDefault();saveCard('quiet',{quiet_hours:qhRead()})});
 $('#b-quiet').onclick=()=>{if(quietState.on&&quietState.why==='hours'){toast(`Quiet hours run until ${quietState.until}. Change them in SETTINGS.`);return}setCard='quiet';send({type:'set_quiet',on:!quietState.on})};
+
+/* ---- V0.9.4: SCHOOL card + first-start setup (wizard) ---- */
+function dayBtns(box,picked){box.innerHTML=DAYS.map(k=>`<button type="button" class="day" data-d="${k}" aria-pressed="${(picked||[]).includes(k)}" aria-label="${DAYN[k]}">${DAYL[k]}</button>`).join('')}
+function daysRead(box){return $$('.day',box).filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.d)}
+function schoolPaint(sc){const box=$('#s-school .days');dayBtns(box,sc?sc.days:[]);$('#s-school-start').value=sc?sc.start:'07:30';$('#s-school-end').value=sc?sc.end:'14:15'}
+$('#s-school').addEventListener('click',e=>{const d=e.target.closest('.day');if(!d)return;d.setAttribute('aria-pressed',d.getAttribute('aria-pressed')==='true'?'false':'true');stat('school','Not saved yet.','note')});
+$('#s-school').addEventListener('change',()=>stat('school','Not saved yet.','note'));
+$('#sc-school').addEventListener('submit',e=>{e.preventDefault();saveCard('school',{school:{days:daysRead($('#s-school .days')),start:$('#s-school-start').value,end:$('#s-school-end').value}})});
+$('#b-setup').onclick=()=>wizOpen();
+
+const WZ_STEPS=['hello','voice','home','school','brain','extras','done'];
+let wz=null;
+function wizOpen(){wz={step:0,info:null,v:{},pull:null,picked:'',error:''};vis($('#wiz'),true);wizPaint();send({type:'setup_info'})}
+function wizClose(){wz=null;vis($('#wiz'),false)}
+function wizInfo(m){if(!wz)return;wz.info=m;const v=m.values||{},sc=m.school;
+  if(!wz.v.seen)Object.assign(wz.v,{seen:true,user_address:v.user_address||'',name:v.name||'Iris',voice:v.voice||'',home_place:v.home_place||'',
+    school:sc||{days:['MO','TU','WE','TH','FR'],start:'07:30',end:'14:15'},school_on:true,canvas_url:v.canvas_url||'',canvas_token:'',tavily_key:''});
+  if(!wz.picked){const have=((m.ollama||{}).models||[]).map(x=>x.name);wz.picked=have.includes(v.model)?v.model:m.recommend.model}
+  wizPaint()}
+function wizKeep(){if(!wz)return;const f=id=>{const el=$('#'+id);return el?el.value:null},set=(k,id)=>{const x=f(id);if(x!==null)wz.v[k]=x.trim()};
+  set('user_address','wz-addr');set('name','wz-name');set('home_place','wz-place');set('canvas_url','wz-curl');set('canvas_token','wz-ctok');set('tavily_key','wz-key');
+  if($('#wz-voice'))wz.v.voice=$('#wz-voice').value;
+  if($('#wz-days')){wz.v.school={days:daysRead($('#wz-days')),start:$('#wz-ss').value,end:$('#wz-se').value};wz.v.school_on=wz.v.school.days.length>0}
+  if($('#wz-model'))wz.picked=$('#wz-model').value}
+function wizModelRow(name,label,installed){return `<option value="${esc(name)}"${name===wz.picked?' selected':''}>${esc(label)}${installed?' (downloaded)':''}</option>`}
+function wizPaint(){if(!wz)return;const st=WZ_STEPS[wz.step],m=wz.info,v=wz.v,n=WZ_STEPS.length;
+  $('#wzTag').textContent=`SETUP // STEP ${wz.step+1} OF ${n}`;
+  $('#wzDots').innerHTML=WZ_STEPS.map((_,i)=>`<i class="${i===wz.step?'on':i<wz.step?'done':''}"></i>`).join('');
+  $('#wzBack').hidden=wz.step===0;$('#wzNext').textContent=st==='done'?'FINISH':'NEXT';$('#wzSkip').hidden=st==='done';
+  let h='';
+  if(!m){h=`<div class="wz-h" id="wzTitle">Hi, I'm __NAME__</div><p class="wz-p">Checking this computer...</p>`}
+  else if(st==='hello')h=`<div class="wz-h" id="wzTitle">Hi, I'm ${esc(v.name||'__NAME__')}</div>
+    <p class="wz-p">Your assistant that runs on this computer. A few quick questions to set things up. You can skip any of them, and change everything later in SETTINGS.</p>
+    <div class="wz-f"><label for="wz-addr">What should I call you?</label><input class="in" id="wz-addr" maxlength="30" autocomplete="off" value="${esc(v.user_address)}" placeholder="your name, or leave empty"><small>Used now and then, like "Done, Sam."</small></div>
+    <div class="wz-f"><label for="wz-name">My name</label><input class="in" id="wz-name" maxlength="24" autocomplete="off" value="${esc(v.name)}"><small>Also the wake phrase: "${esc(v.name||'Iris')} wake up".</small></div>`;
+  else if(st==='voice'){const vs=m.voices||[];h=`<div class="wz-h" id="wzTitle">My voice</div>
+    <p class="wz-p">Pick how I sound. Press HEAR IT to try one.</p>
+    <div class="wz-f"><label for="wz-voice">Voice</label><select class="in" id="wz-voice"><option value="">Automatic (${esc(m.voice_in_use||'system voice')})</option>${vs.map(x=>`<option${x===v.voice?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <small>${vs.length?vs.length+' voices on this computer.':'This computer did not list its voices; the automatic one is used.'}</small></div>
+    <button type="button" class="btn" id="wz-hear">HEAR IT</button>`}
+  else if(st==='home')h=`<div class="wz-h" id="wzTitle">Where are you?</div>
+    <p class="wz-p">Your home town, so "what's the weather?" works without naming a place. Only the town is used, never your address.</p>
+    <div class="wz-f"><label for="wz-place">Home town</label><input class="in" id="wz-place" maxlength="60" autocomplete="off" value="${esc(v.home_place)}" placeholder="e.g. Baden, PA"><small>Checked with the weather service when you finish.</small></div>`;
+  else if(st==='school'){const sc=v.school;h=`<div class="wz-h" id="wzTitle">School</div>
+    <p class="wz-p">Your school days and hours. I never plan study time during school, and fit everything else around it. No school? Turn off every day.</p>
+    <div class="wz-f"><span class="flabel">Days and hours</span><div class="wz-row"><div id="wz-days" style="display:flex;gap:3px" role="group" aria-label="School days"></div>
+    <input class="in" type="time" id="wz-ss" value="${esc(sc.start)}" aria-label="School starts"><span class="micro">TO</span><input class="in" type="time" id="wz-se" value="${esc(sc.end)}" aria-label="School ends"></div>
+    <small>Clubs and sports come later: just tell me, like "add robotics Mondays 3 to 5 pm".</small></div>`}
+  else if(st==='brain'){const o=m.ollama||{},r=m.recommend,have=(o.models||[]).map(x=>x.name),mac=m.machine.system==='darwin';
+    if(!o.running)h=`<div class="wz-h" id="wzTitle">My brain</div>
+      <div class="wz-card warn"><b>Ollama isn't running.</b> It's the free program that runs my AI model on this computer, so nothing you say leaves it.<br>
+      1. Download it from <a class="wz-link" href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> and install it.<br>2. Open it, then press CHECK AGAIN.</div>
+      <button type="button" class="btn" id="wz-recheck">CHECK AGAIN</button><p class="wz-msg">You can also skip this and set it up later.</p>`;
+    else{const opts=[wizModelRow(r.model,`${r.model}, recommended (${r.size})`,have.includes(r.model))].concat(r.others.map(t=>wizModelRow(t.model,`${t.model} (${t.size})`,have.includes(t.model))))
+        .concat(have.filter(x=>x!==r.model&&!r.others.some(t=>t.model===x)).map(x=>wizModelRow(x,x,true)));
+      const got=have.includes(wz.picked),p=wz.pull;
+      h=`<div class="wz-h" id="wzTitle">My brain</div>
+      <p class="wz-p">The AI model runs on this computer with Ollama. ${esc(r.why)} Bigger models are smarter but slower and need more memory.</p>
+      <div class="wz-f"><label for="wz-model">Model</label><select class="in" id="wz-model">${opts.join('')}</select></div>
+      <div class="wz-card ${got?'ok':''}" id="wz-pullbox">${got?`<b>${esc(wz.picked)} is downloaded.</b> Ready to go.`:
+        `<b>${esc(wz.picked)} needs a one-time download.</b> Keep this window open; it can take a while on slow internet.
+        <div class="wz-bar"><span id="wz-bar" style="width:${p&&p.model===wz.picked&&p.percent!=null?p.percent:0}%"></span></div>
+        <div class="wz-msg ${p&&p.err?'err':''}" id="wz-pullmsg">${p&&p.model===wz.picked?esc(p.text||''):'Not downloaded yet.'}</div>`}</div>
+      ${got?'':`<button type="button" class="btn solid" id="wz-pull"${p&&p.busy?' disabled':''}>DOWNLOAD</button>`}`}}
+  else if(st==='extras')h=`<div class="wz-h" id="wzTitle">Extras (optional)</div>
+    <p class="wz-p">Skip these if you don't need them. Keys and tokens are kept in ${m.machine.system==='darwin'?'Keychain':'Credential Manager'}, never in a file.</p>
+    <div class="wz-f"><label for="wz-curl">School Canvas address</label><input class="in" id="wz-curl" autocomplete="off" spellcheck="false" value="${esc(v.canvas_url)}" placeholder="yourschool.instructure.com"><small>So I can find upcoming work and class agendas. Read-only.</small></div>
+    <div class="wz-f"><label for="wz-ctok">Canvas access token</label><input class="in" id="wz-ctok" type="password" autocomplete="off" spellcheck="false" value="${esc(v.canvas_token)}" placeholder="paste a token"><small>In Canvas: Account &gt; Settings &gt; New Access Token.</small></div>
+    <div class="wz-f"><label for="wz-key">Web search key</label><input class="in" id="wz-key" type="password" autocomplete="off" spellcheck="false" value="${esc(v.tavily_key)}" placeholder="tvly-..."><small>Free at tavily.com. Without it, everything works except searching the web.</small></div>`;
+  else if(st==='done'){const sc=v.school_on&&v.school.days.length?`${v.school.days.join(' ')} ${v.school.start}-${v.school.end}`:'none';
+    h=`<div class="wz-h" id="wzTitle">All set</div><p class="wz-p">Here's what I'll save. Change any of it later in SETTINGS.</p>
+    <dl class="wz-sum"><dt>I call you</dt><dd>${esc(v.user_address||'(nothing)')}</dd><dt>My name</dt><dd>${esc(v.name)}</dd>
+    <dt>Voice</dt><dd>${esc(v.voice||'automatic')}</dd><dt>Home town</dt><dd>${esc(v.home_place||'(not set)')}</dd>
+    <dt>School</dt><dd>${esc(sc)}</dd><dt>Model</dt><dd>${esc(wizModelOk()?wz.picked:'(unchanged)')}</dd>
+    <dt>Canvas</dt><dd>${v.canvas_url?esc(v.canvas_url)+(v.canvas_token?' + token':''):'(not set)'}</dd><dt>Web search</dt><dd>${v.tavily_key?'key added':'(no key)'}</dd></dl>
+    <div class="wz-msg ${wz.error?'err':''}" id="wz-err">${esc(wz.error||'')}</div>`}
+  $('#wzBody').innerHTML=h;
+  if(st==='school'&&$('#wz-days'))dayBtns($('#wz-days'),v.school_on?v.school.days:[]);
+  const f=$('#wzBody input,#wzBody select');if(f)setTimeout(()=>f.focus(),30);
+}
+function wizModelOk(){const o=wz.info&&wz.info.ollama;return !!(o&&o.running&&(o.models||[]).some(x=>x.name===wz.picked))}
+function wizFinish(){wizKeep();const v=wz.v,old=wz.info.values||{},ch={setup_done:true,school:v.school_on?v.school:{days:[],start:'',end:''}};
+  for(const k of ['user_address','voice','home_place'])if((v[k]||'')!==(old[k]||''))ch[k]=v[k];
+  if((v.name||'Iris')!==(old.name||'Iris'))ch.name=v.name||'Iris';
+  if(wizModelOk()&&wz.picked!==wz.info.model_in_use)ch.model=wz.picked;if(v.canvas_url)ch.canvas_url=v.canvas_url;if(v.canvas_token)ch.canvas_token=v.canvas_token;if(v.tavily_key)ch.tavily_key=v.tavily_key;
+  wz.saving=true;$('#wzNext').disabled=true;$('#wz-err').className='wz-msg';$('#wz-err').textContent='Saving...';setCard='wizard';send({type:'save_settings',changes:ch})}
+function wizSaved(m){if(!wz||!wz.saving)return false;wz.saving=false;$('#wzNext').disabled=false;
+  if(!m.ok){wz.error=m.error;wizPaint();return true}
+  const renamed=(m.changed||[]).includes('name')&&wz.info&&wz.v.name!==(wz.info.values||{}).name;wizClose();
+  toast(m.notes&&m.notes.length?m.notes.join(' '):'Setup saved. Talk to me any time.');if(renamed)setTimeout(()=>location.reload(),2500);return true}
+$('#wzNext').onclick=()=>{if(!wz||!wz.info)return;wizKeep();if(WZ_STEPS[wz.step]==='done'){wizFinish();return}wz.step++;wz.error='';wizPaint()};
+$('#wzBack').onclick=()=>{if(!wz)return;wizKeep();wz.step=Math.max(0,wz.step-1);wizPaint()};
+$('#wzSkip').onclick=()=>{wizClose();setCard='wizard-skip';send({type:'save_settings',changes:{setup_done:true}});toast('Setup skipped. Everything is in SETTINGS when you want it.')};
+$('#wzBody').addEventListener('click',e=>{if(!wz)return;const d=e.target.closest('#wz-days .day');
+  if(d){d.setAttribute('aria-pressed',d.getAttribute('aria-pressed')==='true'?'false':'true');return}
+  if(e.target.closest('#wz-hear')){send({type:'preview_voice',voice:$('#wz-voice').value});return}
+  if(e.target.closest('#wz-recheck')){wz.info=null;wizPaint();send({type:'setup_info'});return}
+  if(e.target.closest('#wz-pull')){wizKeep();wz.pull={model:wz.picked,percent:0,text:'Starting the download...',busy:true};wizPaint();send({type:'pull_model',model:wz.picked})}});
+$('#wzBody').addEventListener('change',e=>{if(e.target.id==='wz-model'){wizKeep();wizPaint()}});
+function wizPull(m){if(!wz)return;const p=wz.pull=wz.pull||{model:m.model};p.model=m.model;
+  if(m.done){p.busy=false;p.err=!m.ok;p.text=m.text;if(m.ok){send({type:'setup_info'})}}
+  else{p.percent=m.percent;p.text=m.percent!=null?`${m.status||'downloading'}: ${m.percent}%`:(m.status||'working...')}
+  const bar=$('#wz-bar'),msg=$('#wz-pullmsg');if(bar&&p.percent!=null)bar.style.width=p.percent+'%';if(msg){msg.textContent=p.text;msg.className='wz-msg'+(p.err?' err':'')}
+  const b=$('#wz-pull');if(b)b.disabled=!!p.busy}
 connect();
 </script>
 <script>

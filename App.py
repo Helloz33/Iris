@@ -165,7 +165,8 @@ def main() -> None:
         pass                             # nothing on the port yet: good
 
     if not Agent.check_ollama():
-        return
+        # Still open the window: the first-start setup and SETTINGS > Diagnostics show how to fix it.
+        print("Starting anyway: the window shows how to fix this (setup, or SETTINGS > Diagnostics).")
 
     config = uvicorn.Config(server.app, host="127.0.0.1", port=server.PORT, log_level="warning")
     threading.Thread(target=uvicorn.Server(config).run, daemon=True).start()

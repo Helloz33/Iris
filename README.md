@@ -14,6 +14,8 @@ Iris/                      <- the folder can keep its old name; the assistant is
 ├── QuickPaths.py            <- common requests handled directly by rules, before the model
 ├── Config.py                <- the default settings: name, how you are addressed, voices, model
 ├── Settings.py              <- what you change in the SETTINGS tab (saved in settings.json) and quiet mode
+├── Setup.py                 <- the first-start setup: model suggestion for this computer, model download
+├── Secrets.py               <- keys in Keychain / Credential Manager
 ├── Personality.py           <- the persona, example lines and system prompt
 ├── Strings.py               <- lines Iris says that do not come from the model (reminders, timers)
 ├── paths.py                 <- where code and personal data live (kept apart)
@@ -64,11 +66,21 @@ Iris/                      <- the folder can keep its old name; the assistant is
 ├── tests/                   <- automated tests (python tests/run_all.py); they never touch your data
 ├── ui/
 │   └── index.html           <- the whole UI in one file (works offline)
-├── memory_data/             <- your personal memory (never committed)
-├── Schedule_data/           <- your schedule, notes, timers (never committed)
-├── logs/                    <- the Log Book (never committed)
-└── Test/                    <- the sandbox: the only folder Iris's file tools may touch
+└── Test/                    <- an example file; the sandbox itself is Test/ in your data folder
 ```
+
+**Where your data lives** (not in the code folder, so an update never touches it):
+
+| | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/Iris` |
+| Windows | `%APPDATA%\Iris` |
+| Linux | `~/.local/share/Iris` |
+
+Inside it: `Test/` (the only folder Iris's file tools may touch), `memory_data/` (your memory), `Schedule_data/` (schedule, notes, timers, Canvas inbox), `logs/` (the Log
+Book), `settings.json` (the SETTINGS tab) and `.window/` (the app window's browser profile). Before V1.0 these lived in
+the project folder; the first start of the new version moves them over by itself. Keys (the web search key and the
+Canvas token) are kept in **Keychain** (macOS) or **Credential Manager** (Windows), not in a file.
 
 Run it from inside the project folder so the packages import correctly.
 
@@ -307,7 +319,7 @@ New in V0.5:
 - Recalled memories are given to the model labelled as data, not instructions.
 - Screen awareness (V0.9.1) is off by default, looks only when you ask, and never saves the picture. Text on your screen counts as outside content, like a web page: in that turn Iris can't save memories or open links from it without asking you. The model can't decide to look at the screen after reading outside content, and a screen answer ends the turn.
 - After outside content (a web page, a file, script output or the screen), creating a file or running a script asks you first and shows what would be written or run (V0.9.1). In a turn that read nothing from outside, they work as before.
-- Canvas (V0.9.2) is read-only: Iris only sends GET requests. The token is saved in `settings.json` (never committed, never shown again in the app) and is only ever sent to your Canvas address over https; a file download that redirects to a storage server, and pictures hosted on other sites, never get it. Everything read from Canvas is outside content: the model that reads a page has no tools, its answer is only a list of dated items that Python checks, and nothing becomes a task until you say yes.
+- Canvas (V0.9.2) is read-only: Iris only sends GET requests. The token is saved in Keychain / Credential Manager (never in a file, never shown again in the app) and is only ever sent to your Canvas address over https; a file download that redirects to a storage server, and pictures hosted on other sites, never get it. Everything read from Canvas is outside content: the model that reads a page has no tools, its answer is only a list of dated items that Python checks, and nothing becomes a task until you say yes.
 - `memory_data/` is local only. Embeddings and summaries are made by your local Ollama.
 
 ## Tuning
@@ -322,7 +334,7 @@ New in V0.5:
 - `Agent.py`: MAX_TOOL_CALLS
 - `QuickPaths.py`: PERSONA_ON_WRITES (set False for speed)
 - `Server.py`: TASK_CHECK_MINUTES (10)
-- `paths.py` / `IRIS_DATA_DIR` in `.env`: move your personal data to another folder
+- `paths.py` / `IRIS_DATA_DIR` in `.env`: use another folder for your personal data
 - `Llm.py`: THINK (True lets reasoning models think before answering)
 - `Config.py`: MODEL_IDLE_MINUTES (5, the default for SETTINGS > Model & keys > Free the model's memory)
 - `Tools/screen.py`: MAX_SIDE (1280 px; smaller is faster but reads less), MAX_ANSWER_TOKENS
@@ -340,6 +352,26 @@ launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
 ```
 
 Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
+
+## What's new in V0.9.4
+
+- **First-start setup**: a new computer opens a short setup in the window: what Iris calls you, her name, voice
+  (with HEAR IT), home town, school days and hours, the model for this computer (suggested from its memory and
+  graphics card, downloaded with a progress bar; tells you how to get Ollama if it's missing), and optional Canvas
+  and web search keys. Every step can be skipped. It doesn't show for someone who already used Iris; SETTINGS >
+  Setup > RUN SETUP AGAIN opens it any time. The app window now opens even when Ollama isn't running, so the setup
+  and Diagnostics can say how to fix it.
+- **SETTINGS > School**: school days and hours, the same "School" event the schedule and planner use. Everything the
+  setup asks can be changed in SETTINGS.
+- **Your data has its own folder** (see "Where your data lives"): moved from the project folder the first time this
+  version starts. The file sandbox (`Test/`) is in it too (copied; the example in the project stays).
+  `IRIS_DATA_DIR` still picks another folder.
+- **Keys in Keychain / Credential Manager** (`Secrets.py`, through the `keyring` package): the web search key and
+  the Canvas token. Keys in an older `settings.json` move there by themselves. Without a password store (or without
+  `keyring` installed) they stay in `settings.json` as before. A `TAVILY_API_KEY` in `.env` still works; paste it in
+  SETTINGS once to keep it in Keychain instead.
+- New tests: `tests/test_data_move.py` (temporary folders and a pretend password store: never your real Keychain),
+  `tests/test_setup.py` (when the setup shows, school times, model suggestions, a pretend model download).
 
 ## What's new in V0.9.3
 

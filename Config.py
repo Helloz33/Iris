@@ -56,6 +56,11 @@ def wake_phrases() -> set[str]:
 def load_saved() -> None:
     """Apply what was changed in the SETTINGS tab (Settings.py). Called once at startup."""
     try:
+        import paths
+        paths.move_old_data()            # V1.0: data moves out of the project folder (once)
+    except Exception as exc:
+        print(f"[data] {exc}")
+    try:
         import Settings
         Settings.current()
     except Exception as exc:                 # a damaged settings.json must never stop the app

@@ -60,22 +60,38 @@ google_calls, whisper_calls = [], []
 stt._recognizer.recognize_google = lambda a: google_calls.append(1) or "check canvas"
 
 
-def whisper(samples, name=""):
+def whisper(samples, name="", wait=True):
     whisper_calls.append((samples.dtype, len(samples), name))
     return "Check Canvas."
 
 
+real_transcribe = stt.transcribe
 stt.transcribe = whisper
 assert stt.listen() == "Check Canvas." and not google_calls
 assert whisper_calls == [(np.float32, 16000, "base.en")]          # 16 kHz float samples, the chosen model
 
 
-def broken(samples, name=""):
+def broken(samples, name="", wait=True):
     raise RuntimeError("model not downloaded and no internet")
 
 
 stt.transcribe = broken
 assert stt.listen() == "check canvas" and google_calls == [1]     # fell back to Google for that phrase
+
+# The hearing model is still downloading (another thread holds it): listening must not wait for it.
+stt.transcribe = real_transcribe
+stt._model = None
+assert stt._model_lock.acquire()
+try:
+    try:
+        stt.model("base.en", wait=False)
+        raise AssertionError("should not wait for a download in progress")
+    except RuntimeError:
+        pass
+    google_calls.clear()
+    assert stt.listen() == "check canvas" and google_calls == [1]   # Google heard it, no hang
+finally:
+    stt._model_lock.release()
 
 Settings.save({"hearing": "google"})
 stt.transcribe = whisper

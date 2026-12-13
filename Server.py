@@ -41,7 +41,7 @@ except ImportError:
 Config.load_saved()                # what was changed in the SETTINGS tab
 
 PORT = 8765
-ITERATION = "V0.9.3"
+ITERATION = "V0.9.4"
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -194,6 +194,7 @@ class Hub:
             "quiet": quiet_info(),
             "screen": bool(Settings.current().get("screen_on")),
             "iteration": ITERATION,
+            "needs_setup": Settings.needs_setup(),
             "sandbox": str(SANDBOX).replace(home, "~"),
             "files": self.file_count(),
             "calls": len(self.logs),
@@ -358,7 +359,8 @@ _SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home
                   "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours",
                   "screen_on": "screen awareness", "model_idle_minutes": "free model memory",
                   "canvas_url": "Canvas address", "canvas_token": "Canvas token",
-                  "hearing": "hearing", "whisper_model": "hearing model"}
+                  "hearing": "hearing", "whisper_model": "hearing model", "school": "school times",
+                  "setup_done": "setup"}
 
 
 def save_settings(changes: dict) -> None:
@@ -373,9 +375,44 @@ def save_settings(changes: dict) -> None:
     session.check_quiet()
     if {"hearing", "whisper_model"} & set(changes):
         threading.Thread(target=warm_hearing, daemon=True).start()
+    if "school" in changes:
+        hub.emit(schedule_view())
+    if changes.get("setup_done") and Config.AUTO_LISTEN_ON_START and not session.greeted:
+        session.greeted = True                     # the setup is finished: now the usual greeting
+        session.start_listening(greeting())
     hub.emit(hub.snapshot())
     hub.emit(pulse())
     hub.emit(Settings.view())
+
+
+def setup_info() -> None:
+    """The setup wizard's computer check: memory, the suggested model, and whether Ollama is ready."""
+    import Setup
+    info = Setup.machine()
+    hub.emit({"type": "setup_info", "machine": info, "recommend": Setup.recommend(info),
+              "ollama": Setup.ollama_status(), "voices": Settings.installed_voices(),
+              "voice_in_use": Config.voice(), "model_in_use": Config.MODEL, "values": {k: v for k, v in Settings.current().items()
+                                                         if k not in Settings.SECRETS},
+              "school": Settings.view(with_options=False).get("school")})
+
+
+_pulling = threading.Lock()
+
+
+def pull_model(model: str) -> None:
+    """The setup wizard's DOWNLOAD button: get a model in Ollama, with progress in the window."""
+    import Setup
+    if not _pulling.acquire(blocking=False):
+        hub.toast("A model is already downloading.")
+        return
+    try:
+        hub.emit({"type": "pull", "model": model, "percent": 0, "status": "starting"})
+        ok, message = Setup.pull(model, lambda pct, st: hub.emit({"type": "pull", "model": model,
+                                                                  "percent": pct, "status": st}))
+        hub.emit({"type": "pull", "model": model, "done": True, "ok": ok, "text": message})
+        hub.add_log("pull_model", "RUN", model, "ok" if ok else "error")
+    finally:
+        _pulling.release()
 
 
 def free_model() -> None:
@@ -836,6 +873,10 @@ def handle(msg: dict) -> None:
         threading.Thread(target=save_settings, args=({"quiet_on": bool(msg.get("on"))},), daemon=True).start()
     elif kind == "canvas_test":
         threading.Thread(target=canvas_test, daemon=True).start()
+    elif kind == "setup_info":
+        threading.Thread(target=setup_info, daemon=True).start()
+    elif kind == "pull_model":
+        threading.Thread(target=pull_model, args=(str(msg.get("model", "")),), daemon=True).start()
     elif kind == "free_model":
         threading.Thread(target=free_model, daemon=True).start()
     elif kind == "preview_voice":
@@ -861,8 +902,8 @@ async def ws_endpoint(ws: WebSocket):
     hub.clients.add(ws)
     await ws.send_json(hub.snapshot())
     await ws.send_json(pulse())
-    # First window of this run: greet, then go straight to listening.
-    if Config.AUTO_LISTEN_ON_START and not session.greeted:
+    # First window of this run: greet, then go straight to listening (after the first-start setup, if it shows).
+    if Config.AUTO_LISTEN_ON_START and not session.greeted and not Settings.needs_setup():
         session.greeted = True
         session.start_listening(greeting())
     try:

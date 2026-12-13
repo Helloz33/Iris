@@ -42,11 +42,18 @@ def _settings() -> tuple[str, str]:
         return "local", DEFAULT_MODEL
 
 
-def model(name: str = "", download: bool = True):
-    """The Whisper model, loaded once. Uses the downloaded copy; downloads it the first time if allowed."""
+def model(name: str = "", download: bool = True, wait: bool = True):
+    """The Whisper model, loaded once. Uses the downloaded copy; downloads it the first time if allowed.
+
+    wait=False: if another thread is loading or downloading it right now, raise instead of waiting (so
+    listening can use Google for that phrase rather than hang until a download finishes)."""
     global _model, _model_name
     name = name if name in MODELS else DEFAULT_MODEL
-    with _model_lock:
+    if _model is not None and _model_name == name:
+        return _model
+    if not _model_lock.acquire(blocking=wait):
+        raise RuntimeError("the hearing model is still loading")
+    try:
         if _model is not None and _model_name == name:
             return _model
         from faster_whisper import WhisperModel
@@ -59,6 +66,8 @@ def model(name: str = "", download: bool = True):
             loaded = WhisperModel(name, device="cpu", compute_type="int8")     # first time: downloads it
         _model, _model_name = loaded, name
         return _model
+    finally:
+        _model_lock.release()
 
 
 def _trust_system_certificates() -> None:
@@ -111,8 +120,11 @@ def tidy(text: str) -> str:
     return text
 
 
-def transcribe(samples: np.ndarray, name: str = "") -> str:
-    segments, _ = model(name or _settings()[1]).transcribe(
+def transcribe(samples: np.ndarray, name: str = "", wait: bool = True) -> str:
+    """wait=False (used while listening): never download here and never wait for a download in progress;
+    raise instead, so the caller can use Google for this phrase."""
+    whisper = model(name or _settings()[1], download=wait, wait=wait)
+    segments, _ = whisper.transcribe(
         samples, language="en", beam_size=5, initial_prompt=_prompt(), vad_filter=True)
     return tidy("".join(s.text for s in segments))
 
@@ -141,7 +153,7 @@ def listen(timeout: int = 5, phrase_time_limit: int = 15) -> str:
     if engine == "local":
         try:
             raw = audio.get_raw_data(convert_rate=16000, convert_width=2)
-            return transcribe(np.frombuffer(raw, np.int16).astype(np.float32) / 32768, name)
+            return transcribe(np.frombuffer(raw, np.int16).astype(np.float32) / 32768, name, wait=False)
         except Exception as exc:
             print(f"[hearing] local Whisper unavailable ({exc}); using Google for this phrase")
     try:
