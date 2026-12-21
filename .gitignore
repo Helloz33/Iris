@@ -15,3 +15,7 @@ Schedule_data/
 models/
 settings.json
 .window/
+
+# Made by packaging/build_mac.sh
+build/
+dist/

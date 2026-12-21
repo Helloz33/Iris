@@ -10,6 +10,13 @@ PYTHON_TIMEOUT_SECONDS = 10
 MAX_OUTPUT_CHARS = 4000
 
 
+def _python_command() -> list[str]:
+    """What runs a .py file: this Python, or in the installed app Iris itself (App.py, --run-python)."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--run-python"]
+    return [sys.executable, "-I"]
+
+
 def run_python(path: str, args: list[str] | None = None, timeout: int | None = None) -> str:
     """Run an existing .py file inside Test/ and return its output.
 
@@ -45,7 +52,7 @@ def run_python(path: str, args: list[str] | None = None, timeout: int | None = N
         run_timeout = timeout or PYTHON_TIMEOUT_SECONDS
 
         completed = subprocess.run(
-            [sys.executable, "-I", str(target), *args],
+            [*_python_command(), str(target), *args],
             cwd=SANDBOX,
             capture_output=True,
             text=True,

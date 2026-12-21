@@ -5,6 +5,7 @@ import copy
 import json
 import os
 import threading
+from datetime import date
 
 import paths
 
@@ -46,6 +47,18 @@ def _save(data: dict) -> None:
     os.replace(tmp, schedule_file())
 
 
+def _clear_passed(data: dict) -> None:
+    """An open task whose due date is over leaves the list by itself (Arnav, 2026-12-20). It isn't counted as
+    done and stays in the file as "passed", so a new due date can bring it back (tasks.update_task)."""
+    today = date.today().isoformat()
+    for task in data.get("tasks", []):
+        over = str(task.get("due") or today) < today
+        if over and task.get("status", "open") == "open":
+            task["status"] = "passed"
+        elif not over and task.get("status") == "passed":     # only the date decides (the clock was wrong once)
+            task["status"] = "open"
+
+
 def _load() -> dict:
     with _lock:
         if not schedule_file().exists():
@@ -58,4 +71,5 @@ def _load() -> dict:
             raise RuntimeError(f"the schedule file is unreadable ({exc}); fix or delete {schedule_file()}")
         for key, value in DEFAULT.items():
             data.setdefault(key, copy.deepcopy(value))
+        _clear_passed(data)
         return data

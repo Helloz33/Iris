@@ -203,3 +203,23 @@ ok(Agent._claims_schedule_change("Done.", "remove chem lab report from my schedu
 ok(Agent._claims_schedule_change("Done, sir.", "delete the essay"))
 ok(not Agent._claims_schedule_change("Done.", "what's the weather"))
 print("PASS remove")
+
+# 18. a task leaves the list the day after its due date: not done, not deleted, and it can come back
+S.add_task("Map quiz", "wednesday", minutes=60)
+S.add_task("Art sketch", "friday", minutes=60)
+def shown(): return [t["title"] for t in S.week_view()["tasks"] if not t["done"]]
+def saved(title): return next(t for t in json.loads(S.store.schedule_file().read_text())["tasks"] if t["title"] == title)
+clock.stop(); clock = freeze_time("2026-11-11 23:30:00"); clock.start()
+ok("Map quiz" in shown() and "Map quiz" in S.list_tasks())                       # still there all of the due day
+clock.stop(); clock = freeze_time("2026-11-12 00:05:00"); clock.start()
+ok("Map quiz" not in shown() and "Map quiz" not in S.list_tasks() and "Art sketch" in shown(), shown())
+ok(all(t["title"] != "Map quiz" for t in S.week_view()["tasks"]))                # not shown as finished either
+ok("Map quiz (past due)" in S.list_tasks(include_done=True))
+S.plan_tasks()
+ok(saved("Map quiz")["status"] == "passed" and saved("Art sketch")["status"] == "open")
+r = S.update_task("map quiz", due="2026-11-16")                                  # the teacher moved it
+ok(r.startswith("Updated Map quiz") and "Map quiz" in shown() and sessions("Map quiz"), r)
+clock.stop(); clock = freeze_time("2026-11-17 08:00:00"); clock.start()
+ok("Map quiz" not in shown())
+ok(S.log_task_progress("map quiz", done=True) == "Marked Map quiz as done." and saved("Map quiz")["status"] == "done")
+print("PASS passed")

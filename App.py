@@ -7,13 +7,29 @@ Which window it opens in (IRIS_WINDOW in .env, or a flag):
                       pywebview's window flashed and vanished).
   browser  --browser  a normal tab in your default browser
 In every mode, closing the window (or SHUT DOWN) ends the app.
+
+The installed app (Iris.app) has no Python program inside it, so when Iris runs one of your .py files it starts
+itself with --run-python FILE ... (see run_script and Tools/python_runner.py).
 """
 from __future__ import annotations
+
+import sys
+
+
+def run_script(argv: list[str]) -> None:
+    """Run one .py file the way "python file.py args" would, and nothing else of Iris."""
+    import runpy
+    sys.argv = argv
+    runpy.run_path(argv[0], run_name="__main__")
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "--run-python":
+    run_script(sys.argv[2:])          # before Iris's own (slow) imports
+    sys.exit(0)
 
 import os
 import shutil
 import subprocess
-import sys
 import threading
 import time
 import urllib.request
@@ -62,12 +78,14 @@ def bring_to_front() -> None:
 
 
 def window_mode(argv: list[str] | None = None) -> str:
-    """--native / --app / --browser on the command line win; otherwise IRIS_WINDOW from .env."""
+    """--native / --app / --browser on the command line win; otherwise IRIS_WINDOW from .env. The installed app
+    starts with the Chrome window, because the native one doesn't work on macOS 27.2.1."""
     for arg in (sys.argv[1:] if argv is None else argv):
         if arg.lstrip("-") in WINDOW_MODES:
             return arg.lstrip("-")
-    mode = (os.getenv("IRIS_WINDOW") or "native").strip().lower()
-    return mode if mode in WINDOW_MODES else "native"
+    default = "app" if getattr(sys, "frozen", False) else "native"
+    mode = (os.getenv("IRIS_WINDOW") or default).strip().lower()
+    return mode if mode in WINDOW_MODES else default
 
 
 def find_app_browser() -> str:

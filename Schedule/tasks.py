@@ -61,6 +61,11 @@ def _open(data: dict) -> list[dict]:
     return [t for t in data.get("tasks", []) if t.get("status", "open") == "open"]
 
 
+def _find_passed(data: dict, key: str) -> list[dict]:
+    """Tasks that left the list because their due date passed (see store._clear_passed)."""
+    return [t for t in _find(data, key, include_done=True) if t.get("status") == "passed"]
+
+
 def _remaining(task: dict) -> int:
     return max(0, int(task.get("estimate", 0)) - int(task.get("done", 0)))
 
@@ -590,7 +595,8 @@ def list_tasks(include_done: bool = False) -> str:
     lines = []
     for t in sorted(pool, key=lambda t: (t.get("status") != "open", t["due"])):
         if t.get("status") != "open":
-            lines.append(f"{t['title']} (done) [{t['id']}]")
+            word = "past due" if t.get("status") == "passed" else "done"
+            lines.append(f"{t['title']} ({word}) [{t['id']}]")
             continue
         level = effective_priority(data, t, today, now_min)
         nxt = sorted((ev for ev in _sessions(data, t["id"]) if _future(ev, today, now_min)),
@@ -610,11 +616,16 @@ def update_task(task: str, title: str = "", due: str = "", hours: float = 0, min
         with _lock:
             data = _load()
             hits = _find(data, task)
+            if not hits and due and _to_date(due) >= date.today():
+                hits = _find_passed(data, task)          # the teacher gave more time: back on the list
             if not hits:
                 return f"Error: no open task matches '{task}'."
             if len(hits) > 1:
                 return "Error: several tasks match: " + ", ".join(f"{t['title']} [{t['id']}]" for t in hits)
             t = hits[0]
+            if t.get("status") == "passed":
+                t["status"] = "open"
+                t.pop("raised", None)
             changed = []
             if title and clean_title(title):
                 t["title"] = clean_title(title)
@@ -648,7 +659,7 @@ def log_task_progress(task: str, minutes: int = 0, done: bool = False) -> str:
     try:
         with _lock:
             data = _load()
-            hits = _find(data, task)
+            hits = _find(data, task) or (_find_passed(data, task) if done else [])
             if not hits:
                 return f"Error: no open task matches '{task}'."
             if len(hits) > 1:
@@ -694,7 +705,7 @@ def delete_task(task: str) -> str:
 
 
 def tasks_view() -> list[dict]:
-    """The open tasks (and ones finished in the last week) for the SCHEDULE tab."""
+    """The open tasks (and ones finished in the last week) for the SCHEDULE tab. Past-due ones are left out."""
     today, now_min = _now()
     try:
         data = _load()

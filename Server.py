@@ -565,9 +565,13 @@ class Session:
         """Keep task plans up to date: a session that passed without progress counts as missed, and
         its time is planned again; urgency rises as due dates come closer."""
         import Schedule
+        day = datetime.now().date()
         while True:
             try:
                 result = Schedule.plan_tasks()
+                if datetime.now().date() != day:          # a new day: tasks due yesterday leave the panel
+                    day = datetime.now().date()
+                    hub.emit(schedule_view())
                 if result:
                     hub.add_log("plan_tasks", "RUN", result[:160], "ok")
                     hub.emit(schedule_view())

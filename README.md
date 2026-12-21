@@ -131,17 +131,17 @@ Earlier versions:
 
 ## Requirements
 
-- A Mac (voice uses the built-in `say` command; tested on an M4 MacBook Air, 16 GB)
-- Python 3.11 or newer (developed on 3.14 via pyenv)
+- A Mac (tested on an M4 MacBook Air, 16 GB), or a Windows PC (**beta**, see [Windows](#windows-beta))
+- **Python 3.13** (recommended). 3.14 works on a Mac, but not on Windows; 3.15 doesn't work yet on either, because some libraries aren't ready for it
 - [Ollama](https://ollama.com) with these models:
   - `ollama pull qwen3.5:9b` (chat model)
   - `ollama pull nomic-embed-text` (memory search)
   - Run `ollama show qwen3.5:9b` and check that "tools" is listed under Capabilities. If not, use `qwen3:8b` and set `IRIS_MODEL=qwen3:8b` in `.env` (the old `JARVIS_MODEL` still works).
 - A free [Tavily](https://tavily.com) API key for web search
-- portaudio for the microphone: `brew install portaudio`
+- On a Mac, portaudio for the microphone: `brew install portaudio` (Windows doesn't need it)
 - For the wake word: `faster-whisper` (installed by `requirements.txt`; the tiny speech model downloads once on first run)
-- Internet (speech recognition uses Google Web Speech, web search uses Tavily)
-- A working microphone and speakers
+- Internet for setup, web search and weather. Hearing works on your computer (Whisper); Google is only the backup, or if you choose it in SETTINGS
+- A working microphone and speakers (on Windows, a USB or wired mic: Bluetooth headset mics may only give static or silence)
 
 Python packages (all in `requirements.txt`): ollama, tavily-python, python-dotenv, SpeechRecognition, pyaudio, pyttsx3, fastapi, uvicorn[standard], pywebview, numpy, psutil, faster-whisper. (`psutil` is optional: without it the CPU and memory bars stay hidden.)
 
@@ -181,6 +181,25 @@ Python packages (all in `requirements.txt`): ollama, tavily-python, python-doten
    settings.json
    ```
 7. The first run, macOS asks for microphone permission. Allow it (System Settings > Privacy & Security > Microphone) for your terminal or VS Code.
+
+## Windows (beta)
+
+Talking, timers, notifications and opening apps worked on a Windows 11 PC, but Windows is tested less than the Mac, and there is no installer for it yet.
+
+1. Install [Python 3.13](https://www.python.org/downloads/), [Git](https://git-scm.com/download/win) and [Ollama](https://ollama.com).
+2. In PowerShell, start in your own folder (a protected folder gives "Permission denied"):
+   ```powershell
+   cd $HOME
+   git clone https://github.com/Helloz33/Iris.git
+   cd Iris
+   py -V:3.13 -m pip install -r requirements.txt
+   ollama pull qwen3.5:9b
+   ollama pull nomic-embed-text
+   py -V:3.13 App.py
+   ```
+3. If no window appears: `py -V:3.13 App.py --app`.
+
+**Iris doesn't hear you?** Record yourself in Windows' Sound settings first (System > Sound > your microphone > Start test). If that is silent or static, the problem is the microphone or its Bluetooth connection, not Iris.
 
 ## Run Iris
 
@@ -299,7 +318,7 @@ Start with SETTINGS > RUN DIAGNOSTICS (or `python Diagnostics.py`): it finds mos
 - **The voice is not the one you expected:** Iris uses the first voice in `Config.VOICES_MAC` that is installed. Download Serena (Premium) in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or put a voice you have first in the list.
 - **`ollama pull` says "blocked redirect to a different host":** your network is intercepting the download. Try a phone hotspot or another network.
 - **"embedding model ... is not installed":** `ollama pull nomic-embed-text`. Until then memory uses keyword matching.
-- **pyaudio fails to install:** you skipped `brew install portaudio`.
+- **pyaudio or av fails to install:** on a Mac, run `brew install portaudio` first. On Windows, use Python 3.13, not a newer one.
 - **ImportError from Tools or Memory:** save every file (unsaved VS Code tabs are empty on disk) and run from inside the Jarvis folder.
 - **Iris ignores something it should know:** a 9B model sometimes does. Check the fact is in the MEMORY tab and say it again plainly.
 - **Searches take 30+ seconds:** normal for a local 9B model reading results.
@@ -352,6 +371,11 @@ launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
 ```
 
 Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
+
+## Coming in V1.0
+
+- **Past-due tasks clear themselves:** the day after its due date, a task leaves the TASKS panel and the lists. It isn't counted as done, and it stays in your schedule file: "move the essay to Friday" brings it back.
+- **A logo** in the header, and an app icon (`assets/`) for the installed app.
 
 ## What's new in V0.9.4
 
