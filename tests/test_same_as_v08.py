@@ -9,6 +9,10 @@ HERE = Path(__file__).resolve().parent
 
 def norm(x):
     if isinstance(x, dict):
+        if "task_id" in x:                # an event in the week view: V1.0's edit form needs these fields too
+            x = {k: v for k, v in x.items() if k not in ("task_id", "days", "date", "until", "of", "of_date")}
+        if x.get("skipped") == []:        # a day in the week view: skipped days of repeating events
+            x = {k: v for k, v in x.items() if k != "skipped"}
         return {k: norm(v) for k, v in x.items() if not (k == "task" and v is False) and not (k == "tasks" and v == [])}
     if isinstance(x, list):
         return [norm(v) for v in x]

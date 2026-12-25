@@ -20,6 +20,7 @@ import QuickPaths
 from Personality import build_system_prompt, search_announcement, with_context
 from QuickPaths import phrase as _phrase
 from QuickPaths import quick_reply
+from Schedule.events import settle_day
 from ToolSchemas import FUNCTIONS, TOOLS
 from Tools import (
     SANDBOX,
@@ -426,6 +427,11 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
 
                     if name in _SCHEDULE_TOOLS:
                         sched_called = True
+
+                    if name in ("update_event", "delete_event"):        # one day of a repeating event, or every week?
+                        arguments, question = settle_day(name, arguments, user_text)
+                        if question:
+                            return question
 
                     if name == "look_at_screen" and untrusted_now():
                         # Outside content (a web page, a file) must not be able to make Iris look at the screen.

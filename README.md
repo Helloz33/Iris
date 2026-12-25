@@ -1,4 +1,4 @@
-# Iris V0.9.2 (formerly Jarvis)
+# Iris V1.0 (formerly Jarvis)
 
 A local, voice-first assistant built around Ollama, with a holographic control-center UI, a personality, long-term memory, a clock, a schedule you can talk to (with spoken reminders and a Reminders tab for "don't forget" notes), a "Iris wake up" wake word, tasks with deadlines that plan themselves, filesystem tools, a controlled Python runner, Tavily web search, and a permanent log book.
 
@@ -42,6 +42,7 @@ Iris/                      <- the folder can keep its old name; the assistant is
 │   ├── tasks.py             <- tasks with deadlines: planning, priority, warnings before losing time
 │   ├── alerts.py            <- which reminders are due
 │   ├── view.py              <- the SCHEDULE tab's data
+│   ├── edit.py              <- changes made by clicking in the SCHEDULE tab
 │   ├── notes.py             <- the REMINDERS tab
 │   ├── timers.py            <- countdown timers
 │   ├── parsers.py           <- plain speech -> tool arguments (no model needed)
@@ -144,6 +145,17 @@ Earlier versions:
 - A working microphone and speakers (on Windows, a USB or wired mic: Bluetooth headset mics may only give static or silence)
 
 Python packages (all in `requirements.txt`): ollama, tavily-python, python-dotenv, SpeechRecognition, pyaudio, pyttsx3, fastapi, uvicorn[standard], pywebview, numpy, psutil, faster-whisper. (`psutil` is optional: without it the CPU and memory bars stay hidden.)
+
+## Install the Mac app
+
+Needs a Mac with an **Apple chip** and **macOS 27 or newer**. On an older macOS, or to change the code, use "Setup (from scratch)" below.
+
+1. Install [Ollama](https://ollama.com/download) and open it once.
+2. Download `Iris-mac.dmg` from the [latest release](https://github.com/Helloz33/Iris/releases/latest), open it and drag **Iris** onto **Applications**.
+3. Open Iris. macOS blocks her the first time, because she isn't signed with a paid Apple developer account: go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. Only do this for a copy you got from this page.
+4. Follow the short setup. It suggests a model for your Mac and downloads it (several GB). Allow the microphone when macOS asks.
+
+Later versions: SETTINGS > Updates > UPDATE NOW.
 
 ## Setup (from scratch)
 
@@ -372,10 +384,12 @@ launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
 
 Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
 
-## Coming in V1.0
+## What's new in V1.0
 
 - **A Mac app:** `Iris.app` in a `.dmg`, with Python and all the libraries inside (Ollama and the models stay separate). Build it with `bash packaging/build_mac.sh`; it runs on the macOS version its Python was built for, or newer. It doesn't read `.env`: put keys in SETTINGS.
 - **Past-due tasks clear themselves:** the day after its due date, a task leaves the TASKS panel and the lists. It isn't counted as done, and it stays in your schedule file: "move the essay to Friday" brings it back.
+- **Change your schedule by clicking:** in the SCHEDULE tab, click an event, a school day or a task to change or delete it, click an empty spot to add an event there, or use + EVENT and + TASK. Tasks can be marked done (and reopened). The same rules hold as when you ask Iris: nothing lands on top of sleep, dinner or another event, and she tells you first when a change takes time away from a task. Sleep, dinner and goals can't be changed there.
+- **One day of a repeating event:** practice cancelled, a half day, or you skip it once? Click that day and choose ONLY THAT DAY (skip it, change the time, move it) or EVERY WEEK. A skipped day stays visible, crossed out, so you can put it back. By voice: "skip robotics on Wednesday", "piano got cancelled" (the next one), "robotics is back on".
 - **Locked library versions:** `requirements.txt` lists the exact versions that were tested together (made from `requirements.in`).
 - **Quicker, more reliable answers:** the model now gets enough room for all of Iris's instructions (Ollama's default silently cut most of them off, so Iris sometimes said "done" without doing it), reads them once instead of for every reply, and Iris starts talking after the first sentence while the rest is still being written. The model gets ready in the background when Iris opens or starts listening.
 - **An UPDATE button** (Mac app, SETTINGS > Updates): Iris asks GitHub for the newest version number at start and once a day (switch it off there; nothing about you is sent). UPDATE NOW downloads it, checks its signature, closes Iris, swaps the app and opens it again. Your data stays as it is, and if the new version doesn't start, the old one is put back. To publish one: see the top of `packaging/release.py`.
@@ -518,14 +532,15 @@ Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset wh
 - Check the model tag and tool support with `ollama show`.
 - The first reply after a model switch is slow while Ollama loads it.
 - With little data, the keyword fallback can miss paraphrases; install `nomic-embed-text`.
-- The SCHEDULE tab is view-only; change things by talking to Iris or editing `schedule.json`.
+- Sleep, dinner and goals can't be changed by clicking in the SCHEDULE tab: edit `schedule.json`, or ask Iris for goals.
+- The Mac app needs macOS 27 or newer and an Apple chip.
 - The direct paths (reminders, timers, tasks...) understand English only; other phrasings go to the model.
 - Task estimates are only as good as your guesses: report progress so the plan stays honest.
 - Speech recognition (Google) sometimes mishears times; say "from 6:10 to 6:40 PM" in one go.
 - The CALL button is still a placeholder.
 - Screen awareness sees only the main screen, works on a Mac or a Windows PC (not Linux yet), and can misread small icons or text.
 - Canvas agendas are read by a small model: it can misread a date. Check the date in each yes/no popup. Pages without "agenda" in their title aren't found automatically (paste the link instead). Grades aren't read. On a school network that checks https traffic, agenda pictures only download with the `truststore` package installed (it's in requirements.txt).
-- Windows and Linux support (`Tools/system.py`) is untested; macOS is the supported platform.
+- Windows is a beta without an installer, and Linux is untested; macOS is the supported platform.
 
 ## Development notes
 

@@ -18,13 +18,13 @@ How the package is split (other files import from here, the front door):
     alerts.py      which reminders are due          parsers.py   plain speech -> tool arguments
     tasks.py       tasks with deadlines: priority, planning, warnings before losing time
     notes.py       the REMINDERS tab                timers.py    countdown timers
-    permission.py  the Yes/No popup hook
+    permission.py  the Yes/No popup hook              edit.py       changes made by clicking in the SCHEDULE tab
 """
 from __future__ import annotations
 
-from . import alerts, events, notes, parsers, permission, planner, rules, store, tasks, timeparse, timers, view
+from . import alerts, edit, events, notes, parsers, permission, planner, rules, store, tasks, timeparse, timers, view
 from .alerts import due_reminders
-from .events import add_event, clear_day, day_summary, delete_event, list_schedule, place_event, remove_described, update_event, when_is
+from .events import add_event, clear_day, day_summary, delete_event, find_repeats, list_schedule, place_event, remove_described, restore_day, update_event, when_is
 from .notes import add_note, clear_notes, complete_note, list_notes, notes_view, parse_note_request
 from .parsers import (
     find_rename_target,
@@ -35,6 +35,7 @@ from .parsers import (
     parse_homework_request,
     parse_place_request,
     parse_remove_event,
+    parse_skip_request,
     parse_task_request,
     sounds_like_add,
 )

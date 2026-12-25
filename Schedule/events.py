@@ -129,6 +129,7 @@ def add_event(
             ev["until"] = _to_date(until).isoformat()
 
         with _lock:
+            data = _load()                # again, now that nothing else can save (the task planner runs in its own thread)
             problem = _conflict(data, ev, skip_tasks=True)
             if problem:
                 return f"Error: that {problem}"
@@ -151,6 +152,176 @@ def add_event(
         return f"Error: {exc}"
 
 
+def _change(data: dict, found: dict, ev: dict, same_time: bool = False) -> str:
+    """Put the changed copy `ev` in place of `found` and save (call it inside the lock)."""
+    if _to_min(ev["end"]) <= _to_min(ev["start"]):
+        return "Error: the end time must be after the start time."
+    if not ev.get("days") and not ev.get("date"):
+        return "Error: a one-off event needs a date."
+    problem = "" if same_time else _conflict(data, ev, ignore=ev["id"], skip_tasks=True)
+    if problem:
+        return f"Error: that {problem}"
+    covered = [c for c in _task_overlaps(data, ev) if c["id"] != ev["id"]]
+    if found.get("task") or covered:
+        after = copy.deepcopy(data)
+        after["events"] = [e for e in after["events"] if e["id"] != ev["id"]
+                           and e["id"] not in {c["id"] for c in covered}]
+        moved_ev = dict(ev)
+        moved_ev.pop("auto", None)
+        after["events"].append(moved_ev)
+        if found.get("task") and date.fromisoformat(ev.get("date") or "9999-12-31") > \
+                date.fromisoformat(next((t["due"] for t in data.get("tasks", []) if t["id"] == found["task"]),
+                                        "9999-12-31")):
+            after["events"].remove(moved_ev)       # work after the due date does not count
+        refused = tasks.guard(data, after, "move task time", found["title"])
+        if refused:
+            return refused
+        for c in covered:
+            data["events"].remove(c)
+    if found.get("kind") == "fixed" and not permission.ask(
+        "change a fixed event", found["title"], f"now: {_describe(found)}\nnew: {_describe(ev)}"
+    ):
+        return f"Change cancelled: you declined to change {found['title']}."
+    found.clear()
+    found.update(ev)
+    found.pop("auto", None)      # a hand-edited event is no longer replanned
+    moved = tasks.replan_after_change(data) if (found.get("task") or covered) else ""
+    _save(data)
+    return f"Updated: {_describe(ev)}" + (f" {moved}" if moved else "")
+
+
+# --- one day of a repeating event ---------------------------------------------------
+# The repeating event keeps a list of dates it skips ("skip"). A day that is changed, not cancelled, also gets a
+# normal one-off event with "of" (the repeating event's id) and "of_date" (the day it replaces).
+def _occurrence(data: dict, event_id: str, day) -> tuple[dict, date]:
+    """The repeating event and the day, checked. ValueError with a message for the user when it doesn't fit."""
+    when = _to_date(day)
+    found = _find(data, event_id)
+    if not isinstance(found, dict):
+        raise ValueError(f"no single event matches '{event_id}'. Use list_schedule to see ids.")
+    if not found.get("days"):
+        raise ValueError(f"{found['title']} doesn't repeat.")
+    if not _shows(data, found, when):
+        raise ValueError(f"{found['title']} isn't on {_pretty_day(when)}.")
+    return found, when
+
+
+def _replacements(data: dict, event_id: str, day: str = "") -> list[dict]:
+    return [e for e in data["events"] if e.get("of") == event_id and (not day or e.get("of_date") == day)]
+
+
+def skip_day(event_id: str, day: str) -> str:
+    """Cancel a repeating event on one day only."""
+    try:
+        with _lock:
+            data = _load()
+            found, when = _occurrence(data, event_id, day)
+            if found.get("kind") == "fixed" and not permission.ask(
+                "skip one day of a fixed event", found["title"], f"only {_pretty_day(when)}; it still repeats after that"
+            ):
+                return f"Change cancelled: you declined to skip {found['title']}."
+            found["skip"] = sorted({*found.get("skip", []), when.isoformat()})
+            _save(data)
+        return f"Skipped {found['title']} on {_pretty_day(when)} only. It still repeats on the other days."
+    except (ValueError, RuntimeError) as exc:
+        return f"Error: {exc}"
+
+
+def change_day(event_id: str, day: str, title: str = "", date: str = "",          # noqa: A002
+               start: str = "", end: str = "") -> str:
+    """Change a repeating event on one day only (another time, or moved to another day)."""
+    try:
+        with _lock:
+            data = _load()
+            found, when = _occurrence(data, event_id, day)
+            one = {k: copy.deepcopy(v) for k, v in found.items() if k not in ("days", "until", "skip", "auto")}
+            one.update({"id": _new_id(data), "date": when.isoformat(), "of": found["id"], "of_date": when.isoformat()})
+            ev = dict(one)
+            if title:
+                ev["title"] = " ".join(str(title).split())
+            if date:
+                ev["date"] = _to_date(date).isoformat()
+            if start:
+                ev["start"] = _hhmm(_to_min(start))
+            if end:
+                ev["end"] = _hhmm(_to_min(end))
+            if ev == one:
+                return "Error: nothing to change on that day."
+            found["skip"] = sorted({*found.get("skip", []), when.isoformat()})
+            data["events"].append(one)              # first as it was, then changed: the usual checks apply
+            return _change(data, one, ev)
+    except (ValueError, RuntimeError) as exc:
+        return f"Error: {exc}"
+
+
+def restore_day(event_id: str, day: str) -> str:
+    """Undo skip_day / change_day: that day is like every other week again."""
+    try:
+        with _lock:
+            data = _load()
+            when = _to_date(day)
+            found = _find(data, event_id)
+            if not isinstance(found, dict) or when.isoformat() not in found.get("skip", []):
+                return f"Error: nothing was skipped on {_pretty_day(when)}."
+            for e in _replacements(data, found["id"], when.isoformat()):
+                data["events"].remove(e)
+            found["skip"] = [d for d in found["skip"] if d != when.isoformat()]
+            if not found["skip"]:
+                del found["skip"]
+            if not _applies(found, when):           # its days were changed since then
+                _save(data)
+                return f"{found['title']} no longer repeats on that day, so there is nothing to put back."
+            one = {"id": found["id"], "title": found["title"], "date": when.isoformat(),
+                   "start": found["start"], "end": found["end"]}
+            problem = _conflict(data, one, ignore=found["id"], skip_tasks=True)
+            if problem:
+                return f"Error: that {problem}"
+            covered = _task_overlaps(data, one)
+            if covered:
+                after = copy.deepcopy(data)
+                after["events"] = [e for e in after["events"] if e["id"] not in {c["id"] for c in covered}]
+                refused = tasks.guard(data, after, "put an event back over task time", found["title"])
+                if refused:
+                    return refused
+            if found.get("kind") == "fixed" and not permission.ask(
+                "put back one day of a fixed event", found["title"], f"{_pretty_day(when)}, at its usual time"
+            ):
+                return f"Change cancelled: {found['title']} stays off on {_pretty_day(when)}."
+            for c in covered:
+                data["events"].remove(c)
+            moved = tasks.replan_after_change(data) if covered else ""
+            _save(data)
+        return f"{found['title']} is back on {_pretty_day(when)}." + (f" {moved}" if moved else "")
+    except (ValueError, RuntimeError) as exc:
+        return f"Error: {exc}"
+
+
+def find_repeats(name: str, ranges: list, start: int | None = None, back: bool = False) -> list[tuple[str, str, str]]:
+    """Which days of which repeating events does 'robotics (at 4) on Wednesday' mean? -> [(id, title, YYYY-MM-DD)].
+    No day said: the next time it happens (back=True: the next day it was skipped)."""
+    data = _load()
+    today, now_min = tasks._now()
+    if ranges:
+        days = [date.fromisoformat(a) + timedelta(days=i) for a, b in ranges
+                for i in range(min(31, (date.fromisoformat(b) - date.fromisoformat(a)).days + 1))]
+    else:
+        days = [today + timedelta(days=i) for i in range(60 if back else 14)]
+    out = []
+    for ev in data["events"]:
+        if not ev.get("days") or (name and not _name_matches(name, ev["title"])) or not (name or start is not None):
+            continue
+        if start is not None and _to_min(ev["start"]) != start:
+            continue
+        for day in days:
+            fits = day.isoformat() in ev.get("skip", []) if back else _shows(data, ev, day)
+            if not fits or (not ranges and day == today and _to_min(ev["end"]) <= now_min):
+                continue
+            out.append((ev["id"], ev["title"], day.isoformat()))
+            if not ranges:
+                break
+    return out
+
+
 def update_event(
     event_id: str,
     title: str = "",
@@ -159,11 +330,24 @@ def update_event(
     end: str = "",
     repeat_days: str = "",
     until: str = "",
+    only_on: str = "",
 ) -> str:
-    """Change an event (id from list_schedule, or its exact title). Only pass what changes."""
+    """Change an event (id from list_schedule, or its exact title). Only pass what changes. only_on = just that day
+    of a repeating event."""
     try:
-        data = _load()
+        if (only_on or date) and not repeat_days and not until and _repeats(event_id):
+            if not only_on:                     # "robotics is 6 to 7 this Wednesday": a day means just that day
+                with _lock:
+                    data = _load()
+                    found, when = _find(data, event_id), _to_date(date)
+                    if not _shows(data, found, when):
+                        return (f"Error: {found['title']} repeats every {','.join(found['days'])} and isn't on "
+                                f"{_pretty_day(when)}. To move one day there, give only_on = the day that moves. "
+                                "To change every week, give repeat_days.")
+                only_on = when.isoformat()
+            return change_day(event_id, only_on, title=title, date=date, start=start, end=end)
         with _lock:
+            data = _load()
             found = _find(data, event_id)
             if found is None:
                 return f"Error: no event with id or title '{event_id}'. Use list_schedule to see ids."
@@ -183,49 +367,66 @@ def update_event(
                 ev["date"] = _to_date(date).isoformat()
             if until:
                 ev["until"] = _to_date(until).isoformat()
-            if _to_min(ev["end"]) <= _to_min(ev["start"]):
-                return "Error: the end time must be after the start time."
-            if not ev.get("days") and not ev.get("date"):
-                return "Error: a one-off event needs a date."
-            problem = _conflict(data, ev, ignore=ev["id"], skip_tasks=True)
-            if problem:
-                return f"Error: that {problem}"
-            covered = [c for c in _task_overlaps(data, ev) if c["id"] != ev["id"]]
-            if found.get("task") or covered:
-                after = copy.deepcopy(data)
-                after["events"] = [e for e in after["events"] if e["id"] != ev["id"]
-                                   and e["id"] not in {c["id"] for c in covered}]
-                moved_ev = dict(ev)
-                moved_ev.pop("auto", None)
-                after["events"].append(moved_ev)
-                if found.get("task") and date.fromisoformat(ev.get("date") or "9999-12-31") > \
-                        date.fromisoformat(next((t["due"] for t in data.get("tasks", []) if t["id"] == found["task"]),
-                                                "9999-12-31")):
-                    after["events"].remove(moved_ev)       # work after the due date does not count
-                refused = tasks.guard(data, after, "move task time", found["title"])
-                if refused:
-                    return refused
-                for c in covered:
-                    data["events"].remove(c)
-            if found.get("kind") == "fixed" and not permission.ask(
-                "change a fixed event", found["title"], f"now: {_describe(found)}\nnew: {_describe(ev)}"
-            ):
-                return f"Change cancelled: you declined to change {found['title']}."
-            found.clear()
-            found.update(ev)
-            found.pop("auto", None)      # a hand-edited event is no longer replanned
-            moved = tasks.replan_after_change(data) if (found.get("task") or covered) else ""
-            _save(data)
-        return f"Updated: {_describe(ev)}" + (f" {moved}" if moved else "")
+            return _change(data, found, ev)
     except (ValueError, RuntimeError) as exc:
         return f"Error: {exc}"
 
 
-def delete_event(event_id: str) -> str:
-    """Delete an event by id (from list_schedule) or exact title."""
+def _repeats(event_id: str) -> bool:
+    found = _find(_load(), event_id)
+    return isinstance(found, dict) and bool(found.get("days"))
+
+
+EVERY_WEEK = ("all", "every week", "always")
+
+
+def settle_day(tool: str, arguments: dict, user_text: str) -> tuple[dict, str]:
+    """The model often leaves out which day of a repeating event is meant, so take it from the user's own words.
+    -> (arguments, "") or (arguments, a question for the user) when deleting and the words don't say."""
+    from .parsers import one_day_or_all
+    event_id = str(arguments.get("event_id", ""))
+    if tool not in ("update_event", "delete_event") or not _repeats(event_id):
+        return arguments, ""
+    data = _load()
+    found, said, given = _find(data, event_id), one_day_or_all(user_text), str(arguments.get("only_on") or "").strip()
+    one_day = said if said not in ("", "all") and _shows(data, found, date.fromisoformat(said)) else ""
+    if tool == "update_event":
+        if one_day and not given and not any(arguments.get(k) for k in ("date", "repeat_days", "until")):
+            return {**arguments, "only_on": one_day}, ""
+        return arguments, ""
+    if one_day and (not given or given.lower() in EVERY_WEEK):
+        return {**arguments, "only_on": one_day}, ""
+    if said == "all" and not given:
+        return {**arguments, "only_on": "all"}, ""
+    if not given or given.lower() in EVERY_WEEK and said != "all":
+        names = {"MO": "Monday", "TU": "Tuesday", "WE": "Wednesday", "TH": "Thursday", "FR": "Friday", "SA": "Saturday", "SU": "Sunday"}
+        days = " and ".join(names[d] for d in found["days"]) if len(found["days"]) < 3 else "week, on several days"
+        return arguments, (f"{found['title']} repeats every {days}. Say \"skip {found['title']} on\" and the day for "
+                           f"just one day, or \"delete {found['title']} every week\" to remove it for good.")
+    return arguments, ""
+
+
+def delete_event_tool(event_id: str, only_on: str = "") -> str:
+    """delete_event for the model: it must say which day of a repeating event, or "all". Without this check
+    "take robotics off this Wednesday" deleted it for every week (seen with the real model, 2026-12-25)."""
     try:
-        data = _load()
+        if not str(only_on or "").strip() and _repeats(event_id):
+            found = _find(_load(), event_id)
+            return (f"Error: {found['title']} repeats every {','.join(found['days'])}; nothing was deleted yet. Call "
+                    "delete_event again with only_on = the one day the user means (YYYY-MM-DD), or only_on = \"all\" "
+                    "only if the user wants it gone for every week. If that isn't clear, ask the user.")
+    except (ValueError, RuntimeError) as exc:
+        return f"Error: {exc}"
+    return delete_event(event_id, only_on)
+
+
+def delete_event(event_id: str, only_on: str = "") -> str:
+    """Delete an event by id (from list_schedule) or exact title. only_on = just that day of a repeating event."""
+    try:
+        if only_on and str(only_on).strip().lower() not in EVERY_WEEK and _repeats(event_id):
+            return skip_day(event_id, only_on)
         with _lock:
+            data = _load()
             found = _find(data, event_id)
             if found is None:
                 return f"Error: no event with id or title '{event_id}'. Use list_schedule to see ids."
@@ -244,6 +445,9 @@ def delete_event(event_id: str) -> str:
                     return refused
                 tasks.block_slot(data, found)         # never plan it back into the same slot
             data["events"].remove(found)
+            for e in _replacements(data, found["id"]):         # its changed days go with it, past ones stay
+                if e["date"] >= date.today().isoformat():
+                    data["events"].remove(e)
             moved = tasks.replan_after_change(data) if found.get("task") else ""
             _save(data)
         return f"Deleted event: {_describe(found)}" + (f" {moved}" if moved else "")
@@ -259,7 +463,7 @@ def _name_matches(name: str, title: str) -> bool:
 
 
 def remove_described(name: str = "", start: int | None = None, end: int | None = None, day: str = "today",
-                     every_week: bool = False) -> str | None:
+                     every_week: bool = False, delete=None) -> str | None:
     """Remove the one event the user described by name and/or time on a day ('remove the time block from
     6pm - 7pm'). A reply for the user, or None when nothing on that day fits (the model can try then)."""
     try:
@@ -286,8 +490,7 @@ def remove_described(name: str = "", start: int | None = None, end: int | None =
     if not found:
         blocked = [ev for ev in by_time(protected) if not name or _name_matches(name, ev["title"])]
         if blocked and start is not None:
-            return (f"{blocked[0]['title']} is protected time, not an event, so I can't remove it from here. "
-                    "Change it in the SCHEDULE tab.")
+            return (f"{blocked[0]['title']} is protected time, not an event, so I can't remove it.")
         if start is not None:
             return f"There is nothing on your schedule at {_fmt(start)} on {_pretty_day(when)}."
         return None
@@ -298,8 +501,8 @@ def remove_described(name: str = "", start: int | None = None, end: int | None =
     if ev.get("days") and not every_week:
         days = ", ".join(ev["days"])
         return (f"{ev['title']} repeats every week ({days}). To remove it for good, say "
-                f"\"delete {ev['title']} every week\".")
-    result = delete_event(ev["id"])
+                f"\"delete {ev['title']} every week\". For just one day, say \"skip {ev['title']} on\" and the day.")
+    result = (delete or delete_event)(event_id=ev["id"], only_on="all" if ev.get("days") else "")
     return result
 
 

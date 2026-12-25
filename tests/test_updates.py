@@ -161,6 +161,33 @@ if not sys.platform.startswith("win"):
     until(lambda: (U.folder() / "failed").exists() and only(base))
     assert "echo old" in (app / "Contents/MacOS/Iris").read_text() and "too long to close" in U.mark_started()
 
+# Opening the .dmg: when Apple's old tool is gone or fails, the newer one is used (and only then).
+import subprocess
+_real_run, _real_sub, used = U._run, U.subprocess.run, []
+def old_tool(problem):
+    def run(*command):
+        used.append(command[0])
+        if problem and command[0].endswith("hdiutil"):
+            raise problem
+    return run
+for problem, tools in [(None, 1), (FileNotFoundError("hdiutil"), 2), (subprocess.CalledProcessError(1, "hdiutil"), 2)]:
+    used.clear()
+    U._run = old_tool(problem)
+    U._attach(Path("x.dmg"), "/tmp/m")
+    assert used == ["/usr/bin/hdiutil", "/usr/sbin/diskutil"][:tools], used
+def no_old_tool(command, **kw):
+    used.append(command[0])
+    if command[0].endswith("hdiutil"):
+        raise FileNotFoundError(command[0])
+    return subprocess.CompletedProcess(command, 0)
+used.clear()
+U.subprocess.run = no_old_tool
+try:
+    U._detach("/tmp/m")
+finally:
+    U._run, U.subprocess.run = _real_run, _real_sub
+assert used == ["/usr/bin/hdiutil", "/usr/sbin/diskutil"], used
+
 # The app around it: messages to the page, and no closing when the update fails.
 import Server as S
 events, closed = [], []

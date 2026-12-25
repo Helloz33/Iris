@@ -26,11 +26,18 @@ def week_view(start_date: str = "") -> dict:
             "label": day.strftime("%a %d").upper(),
             "today": day == date.today(),
             "off": _off(data, day),
+            "skipped": [{"id": ev["id"], "title": ev["title"], "start": _hhmm(_to_min(ev["start"])),
+                         "end": _hhmm(_to_min(ev["end"]))}
+                        for ev in data["events"] if day.isoformat() in ev.get("skip", [])
+                        and DAY_CODES[day.weekday()] in (ev.get("days") or [])
+                        and not any(e.get("of") == ev["id"] and e.get("of_date") == day.isoformat() for e in data["events"])],
             "protected": [{"title": ev["title"], "start": _hhmm(_to_min(ev["start"])),
                            "end": _hhmm(_to_min(ev["end"]))}
                           for ev in data["protected"] if _applies(ev, day)],
             "events": [{"id": ev["id"], "title": ev["title"], "kind": ev.get("kind", "flexible"),
-                        "task": bool(ev.get("task")),
+                        "task": bool(ev.get("task")), "task_id": ev.get("task") or "",
+                        "days": list(ev.get("days") or []), "date": ev.get("date", ""), "until": ev.get("until", ""),
+                        "of": ev.get("of", ""), "of_date": ev.get("of_date", ""),
                         "start": _hhmm(_to_min(ev["start"])), "end": _hhmm(_to_min(ev["end"]))}
                        for ev in items],
         })

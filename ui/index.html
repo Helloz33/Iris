@@ -217,6 +217,27 @@ main{animation:jv-settle 1.4s cubic-bezier(.2,.8,.2,1) .25s backwards}
 #veil{position:fixed;inset:0;z-index:9998;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent var(--r),#05070b calc(var(--r) + 2px))}
 body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent calc(var(--r) - 70px),rgba(80,200,255,.18) calc(var(--r) - 6px),rgba(190,245,255,.95) var(--r),transparent calc(var(--r) + 14px));animation:jv-ringfade 1.65s ease-out both}
 @media(prefers-reduced-motion:reduce){:root{animation:none;--r:120vmax}main{animation:none}body::after{display:none}#veil{display:none}}
+/* .glass is position:relative, which used to leave messages at the very bottom of the page, out of sight */
+#toast{position:fixed;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100vw - 32px));background:rgba(6,14,24,.96);z-index:60}
+/* V1.0: change the schedule by clicking (SCHEDULE tab) */
+.tg-c{cursor:copy}.tg-b[data-id]{cursor:pointer}.tg-b.prot{cursor:default}
+.tg-b[data-id]:hover{filter:brightness(1.35);z-index:1}.tg-b[data-id]:focus-visible,.trow:focus-visible{outline:1px solid var(--cy);outline-offset:1px}
+.trow[data-id]{cursor:pointer}.trow[data-id]:hover{background:rgba(34,211,238,.06)}
+#sx{z-index:35;background:rgba(2,4,8,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#sx [hidden]{display:none!important}
+.sx-box{width:100%;max-width:500px;max-height:calc(100vh - 32px);overflow-y:auto;padding:22px 24px}
+.sx-f{margin-top:14px}.sx-f>label,.sx-l{display:block;font-size:12px;color:var(--tx);margin-bottom:6px}
+.sx-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.sx-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sx-row .in{width:auto}.sx-row .num{width:76px}.sx-box input[type=date],.sx-box input[type=time]{color-scheme:dark}
+.sx-box small{display:block;font-size:10.5px;color:var(--dim);margin-top:5px;line-height:1.5}
+.sx-days{display:flex;gap:4px}
+.sx-scope{display:flex;margin-top:14px}.sx-scope button{flex:1;padding:9px 6px;border:1px solid rgba(34,211,238,.25);background:rgba(0,0,0,.4);color:var(--dim);font:inherit;font-size:11px;letter-spacing:.08em;cursor:pointer}
+.sx-scope button+button{border-left:0}.sx-scope button[aria-pressed="true"]{background:rgba(34,211,238,.16);color:#e6fbff;box-shadow:inset 0 0 0 1px var(--cy)}
+.sx-scope button:focus-visible{outline:1px solid var(--cy);outline-offset:2px}
+.tg-b.skip{background:none;border:1px dashed rgba(148,163,184,.35);color:var(--dim)}.tg-b.skip b{text-decoration:line-through}
+.sx-stat{min-height:18px;margin-top:16px;font-size:12px;line-height:1.5;color:var(--dim)}.sx-stat.err{color:var(--rd)}.sx-stat.ask{color:var(--am)}
+.sx-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sx-foot .sp{flex:1}
+@media(max-width:560px){.sx-two{grid-template-columns:1fr}}
 /* V0.9.4: first-start setup (wizard) and the SCHOOL card */
 #wiz{z-index:45}
 #wiz [hidden]{display:none!important}
@@ -363,13 +384,13 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
   <div class="glass">
     <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/15">
       <div><div class="font-orb tracking-[.2em] text-cyan-300">SCHEDULE</div><div class="micro" id="schedRange">WEEK_PLAN // 0x80</div></div>
-      <div class="flex gap-2"><button class="btn" id="schedPrev" aria-label="Previous week"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="btn" id="schedToday">TODAY</button><button class="btn" id="schedNext" aria-label="Next week"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      <div class="flex flex-wrap gap-2"><button class="btn solid" id="schedAdd">+ EVENT</button><button class="btn" id="schedPrev" aria-label="Previous week"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="btn" id="schedToday">TODAY</button><button class="btn" id="schedNext" aria-label="Next week"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
     </div>
     <div id="schedErr" class="hidden p-4 text-xs" style="color:var(--rd)"></div>
     <div id="schedGrid" class="p-3 overflow-x-auto"></div>
-    <div class="p-4 border-t border-cyan-400/15"><div class="micro mb-2">TASKS // DEADLINES</div><div id="schedTasks" class="text-xs text-cyan-100"></div></div>
+    <div class="p-4 border-t border-cyan-400/15"><div class="micro mb-2 flex items-center justify-between"><span>TASKS // DEADLINES</span><button class="btn" id="taskAdd">+ TASK</button></div><div id="schedTasks" class="text-xs text-cyan-100"></div></div>
     <div class="p-4 border-t border-cyan-400/15"><div class="micro mb-2">GOALS // PLANNED BY "PLAN MY WEEK"</div><div id="schedGoals" class="text-xs text-cyan-100"></div></div>
-    <div class="px-4 pb-4 micro">VIEW ONLY // ASK __NAME_UP__ TO ADD, MOVE OR DELETE ITEMS</div>
+    <div class="px-4 pb-4 micro">CLICK AN EVENT OR TASK TO CHANGE IT // CLICK AN EMPTY SPOT TO ADD ONE // OR JUST ASK __NAME_UP__</div>
   </div>
 </section>
 <section id="v-notes" class="hidden p-3">
@@ -554,6 +575,41 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
   </div>
 </div>
 
+<div id="sx" class="hidden fixed inset-0 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="sxTitle">
+  <form class="glass sx-box" id="sxForm" novalidate>
+    <div class="micro mb-2" id="sxTag">SCHEDULE_EDIT // 0x82</div>
+    <div class="font-orb text-lg leading-snug" id="sxTitle">Edit event</div>
+    <div class="sx-scope" id="sxScope" role="group" aria-label="What to change" hidden><button type="button" id="sxOne">ONLY THIS DAY</button><button type="button" id="sxAll">EVERY WEEK</button></div>
+    <small id="sxNote" hidden></small>
+    <div class="sx-f"><label for="sx-name">Title</label><input class="in" id="sx-name" maxlength="80" autocomplete="off"></div>
+    <div id="sxEvent">
+      <div class="sx-two">
+        <div class="sx-f"><label for="sx-date" id="sxDateL">Day</label><input class="in" type="date" id="sx-date"></div>
+        <div class="sx-f"><span class="sx-l">Time</span><div class="sx-row"><input class="in" type="time" id="sx-start" aria-label="Starts"><span style="color:var(--dim);font-size:11px">to</span><input class="in" type="time" id="sx-end" aria-label="Ends"></div></div>
+      </div>
+      <div id="sxMore">
+        <div class="sx-two">
+          <div class="sx-f"><span class="sx-l">Repeats every week on</span><div class="sx-days" id="sx-days" role="group" aria-label="Repeats on"></div><small>No days picked = it happens once.</small></div>
+          <div class="sx-f" id="sxUntilF"><label for="sx-until">Until (optional)</label><input class="in" type="date" id="sx-until"></div>
+        </div>
+        <div class="sx-f"><label for="sx-kind">Kind</label><select class="in" id="sx-kind"><option value="flexible">Flexible: __NAME__ may move it</option><option value="fixed">Fixed: __NAME__ asks before changing it</option></select></div>
+      </div>
+    </div>
+    <div id="sxTask">
+      <div class="sx-two">
+        <div class="sx-f"><label for="sx-due">Due</label><input class="in" type="date" id="sx-due"></div>
+        <div class="sx-f"><label for="sx-duet">Due time (optional)</label><input class="in" type="time" id="sx-duet"></div>
+      </div>
+      <div class="sx-two">
+        <div class="sx-f"><span class="sx-l">Time needed in total</span><div class="sx-row"><input class="in num" type="number" min="0" max="100" id="sx-h" aria-label="Hours"><span style="font-size:11px;color:var(--dim)">h</span><input class="in num" type="number" min="0" max="59" step="5" id="sx-m" aria-label="Minutes"><span style="font-size:11px;color:var(--dim)">min</span></div></div>
+        <div class="sx-f"><label for="sx-imp">Priority</label><select class="in" id="sx-imp"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select></div>
+      </div>
+    </div>
+    <div class="sx-stat" id="sxStat" role="status"></div>
+    <div class="sx-foot"><button type="button" class="btn danger" id="sxDel">DELETE</button><button type="button" class="btn" id="sxDone">DONE</button><button type="button" class="btn" id="sxBack">BACK TO NORMAL</button><span class="sp"></span><button type="button" class="btn" id="sxCancel">CANCEL</button><button class="btn solid" type="submit" id="sxSave">SAVE</button></div>
+  </form>
+</div>
+
 <div id="off" class="hidden fixed inset-0 z-50 items-center justify-center flex-col gap-4" style="background:#020305">
   <div id="offMsg" class="font-orb tracking-[.3em] text-slate-500 text-center px-4">OFFLINE</div>
   <div class="flex gap-3"><button class="btn" id="reboot"><i data-lucide="power" class="w-4 h-4"></i>BOOT __NAME_UP__</button><button class="btn danger" id="quit"><i data-lucide="x" class="w-4 h-4"></i>QUIT APP</button></div>
@@ -732,13 +788,14 @@ function drawGrid(m){
   lastSched=m;
   let lo=360,hi=1440;
   m.days.forEach(d=>d.events.forEach(e=>{lo=Math.min(lo,Math.floor(mins(e.start)/60)*60);hi=Math.max(hi,Math.ceil(mins(e.end)/60)*60)}));
-  const rows=(hi-lo)/60,H=rows*HH;
+  gridLo=lo;const rows=(hi-lo)/60,H=rows*HH;
   const gutter=`<div class="tg-g" style="height:${H}px">${Array.from({length:rows},(_,i)=>`<span style="top:${i*HH}px">${i?ampm(lo/60+i):''}</span>`).join('')}</div>`;
   const heads=m.days.map(d=>`<div class="tg-h"><div class="micro" style="color:${d.today?'var(--cy)':'var(--dim)'}">${esc(d.label)}</div>${d.off?`<div style="color:var(--gr);font-size:10px">&#9733; ${esc(d.off).toUpperCase()}</div>`:''}</div>`).join('');
   const cols=m.days.map(d=>{
     const blocks=[];
     (d.protected||[]).filter(p=>p.title.toLowerCase()!=='sleep').forEach(p=>blocks.push({t:p.title,s:mins(p.start),e:mins(p.end),c:'prot'}));
-    const evs=d.events.map(e=>({t:e.title,s:mins(e.start),e:mins(e.end),c:e.kind==='fixed'?'fixed':(e.task?'task':''),a:e.start,b:e.end}));
+    (d.skipped||[]).forEach(p=>blocks.push({t:p.title,s:mins(p.start),e:mins(p.end),c:'skip',a:p.start,b:p.end,id:p.id}));
+    const evs=d.events.map(e=>({t:e.title,s:mins(e.start),e:mins(e.end),c:e.kind==='fixed'?'fixed':(e.task?'task':''),a:e.start,b:e.end,id:e.id}));
     // side by side when two events overlap
     evs.sort((x,y)=>x.s-y.s);let group=[],gEnd=0;const lanes=[];
     evs.forEach(e=>{if(e.s>=gEnd){group=[];gEnd=0}let l=0;while(group.some(g=>g.l===l&&g.e>e.s))l++;e.l=l;e.g=group;group.push(e);gEnd=Math.max(gEnd,e.e)});
@@ -749,8 +806,8 @@ function drawGrid(m){
   nowLine();
 }
 function blk(b,lo,n,l){const top=(b.s-lo)/60*HH,h=Math.max(18,(b.e-b.s)/60*HH-2),w=100/n;
-  const time=b.a?`<small>${esc(b.a)}-${esc(b.b)}</small>`:'';
-  return `<div class="tg-b ${b.c}" style="top:${top}px;height:${h}px;left:calc(${l*w}% + 2px);width:calc(${w}% - 4px)" title="${esc(b.t)}"><b style="font-weight:600">${esc(b.t)}</b>${h>34?time:''}</div>`}
+  const time=b.c==='skip'?'<small>skipped</small>':b.a?`<small>${esc(b.a)}-${esc(b.b)}</small>`:'';
+  return `<div class="tg-b ${b.c}" style="top:${top}px;height:${h}px;left:calc(${l*w}% + 2px);width:calc(${w}% - 4px)" title="${esc(b.t)}"${b.id?` data-id="${esc(b.id)}" role="button" tabindex="0" aria-label="${esc(b.t)}${b.c==='skip'?', skipped':''}, ${esc(b.a)} to ${esc(b.b)}"`:''}><b style="font-weight:600">${esc(b.t)}</b>${h>34?time:''}</div>`}
 function nowLine(){document.querySelectorAll('.tg-now').forEach(n=>n.remove());if(!lastSched)return;
   const col=document.querySelector('.tg-c.today');if(!col)return;
   let lo=360;lastSched.days.forEach(d=>d.events.forEach(e=>{lo=Math.min(lo,Math.floor(mins(e.start)/60)*60)}));
@@ -766,7 +823,7 @@ function renderSched(m){
   drawGrid(m);
   const pc={high:'var(--rd)',normal:'var(--cy)',low:'var(--dim)'},sc={safe:'var(--gr)',risky:'var(--am)',impossible:'var(--rd)',done:'var(--dim)'};
   const hrs=n=>n<60?n+' min':(Math.round(n/6)/10)+' h';
-  $('#schedTasks').innerHTML=(m.tasks||[]).length?m.tasks.map(t=>`<div class="trow${t.done?' done':''}"><div class="tname"><span class="tdot" style="background:${pc[t.priority]||'var(--cy)'}"></span>${esc(t.title)}</div><div class="tmeta">${t.done?'DONE':'DUE '+esc(t.due).toUpperCase()}</div><div class="tmeta" style="color:${pc[t.priority]}">${esc(t.priority).toUpperCase()}${t.raised?' &#9650;':''}</div><div class="tbar" title="${esc(hrs(t.progress))} done of ${esc(hrs(t.estimate))}"><span style="width:${Math.min(100,Math.round(100*t.progress/Math.max(1,t.estimate)))}%"></span></div><div class="tmeta" style="color:${sc[t.status]}">${t.done?'':esc(hrs(Math.max(0,t.estimate-t.progress)))+' LEFT // '+esc(hrs(t.planned))+' PLANNED'}</div></div>`).join(''):'<span style="color:var(--dim)">No deadlines yet. Tell __NAME__, e.g. "I have a history essay due Friday, it\'ll take about 4 hours".</span>';
+  $('#schedTasks').innerHTML=(m.tasks||[]).length?m.tasks.map(t=>`<div class="trow${t.done?' done':''}" data-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)}, change"><div class="tname"><span class="tdot" style="background:${pc[t.priority]||'var(--cy)'}"></span>${esc(t.title)}</div><div class="tmeta">${t.done?'DONE':'DUE '+esc(t.due).toUpperCase()}</div><div class="tmeta" style="color:${pc[t.priority]}">${esc(t.priority).toUpperCase()}${t.raised?' &#9650;':''}</div><div class="tbar" title="${esc(hrs(t.progress))} done of ${esc(hrs(t.estimate))}"><span style="width:${Math.min(100,Math.round(100*t.progress/Math.max(1,t.estimate)))}%"></span></div><div class="tmeta" style="color:${sc[t.status]}">${t.done?'':esc(hrs(Math.max(0,t.estimate-t.progress)))+' LEFT // '+esc(hrs(t.planned))+' PLANNED'}</div></div>`).join(''):'<span style="color:var(--dim)">No deadlines yet. Tell __NAME__, e.g. "I have a history essay due Friday, it\'ll take about 4 hours".</span>';
   $('#schedGoals').innerHTML=m.goals.length?m.goals.map(g=>`<div class="row"><span>${esc(g.title)}</span><span style="color:var(--dim)">${esc(g.minutes)} min / ${esc(g.per)}</span></div>`).join(''):'<span style="color:var(--dim)">No goals yet. Tell __NAME__, e.g. "I want 2 hours of physics a week".</span>';
 }
 const hm=t=>{const [a,b]=String(t).split(':');return (+a)*60+(+b)};
@@ -816,6 +873,7 @@ function on(m){
     case 'log':logs.unshift(m.entry);calls=m.calls;counts=m.counts;$('#files').textContent=m.files;setMem(m.memory);paint();renderLog();break;
     case 'memories':renderMem(m);break;
     case 'schedule':if(!m.error)renderHome(m);renderSched(m);break;
+    case 'schedule_edited':sxAnswer(m);break;
     case 'pulse':pulse(m);break;
     case 'diag':diag(m);break;
     case 'settings':renderSettings(m);break;
@@ -871,7 +929,7 @@ $('#b-diag').onclick=()=>{vis($('#diag'),true);send({type:'diagnostics'});$('#dg
 $('#dgAgain').onclick=()=>{$('#dgAgain').disabled=true;send({type:'diagnostics'})};
 $('#dgClose').onclick=()=>vis($('#diag'),false);$('#dgCopy').onclick=copyReport;
 $('#yes').onclick=()=>answer(true);$('#no').onclick=()=>answer(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){answer(false);vis($('#diag'),false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!askId)sxClose();answer(false);vis($('#diag'),false)}});
 $('#b-off').onclick=()=>{send({type:'stop'});vis($('#off'),true);$('#reboot').focus()};
 $('#reboot').onclick=()=>vis($('#off'),false);
 $('#quit').onclick=()=>{send({type:'quit'});$('#offMsg').textContent='__NAME_UP__ HAS QUIT. YOU CAN CLOSE THIS WINDOW.'};
@@ -972,6 +1030,66 @@ function daysRead(box){return $$('.day',box).filter(b=>b.getAttribute('aria-pres
 function schoolPaint(sc){const box=$('#s-school .days');dayBtns(box,sc?sc.days:[]);$('#s-school-start').value=sc?sc.start:'07:30';$('#s-school-end').value=sc?sc.end:'14:15'}
 $('#s-school').addEventListener('click',e=>{const d=e.target.closest('.day');if(!d)return;d.setAttribute('aria-pressed',d.getAttribute('aria-pressed')==='true'?'false':'true');stat('school','Not saved yet.','note')});
 $('#s-school').addEventListener('change',()=>stat('school','Not saved yet.','note'));
+/* Change the schedule by clicking. sx = what the form is showing; the server answers with schedule_edited. */
+let sx=null,sxReq=0,gridLo=360;
+const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,hhmm=n=>`${String(Math.floor(n/60)%24).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
+function sxStat(t,k){const s=$('#sxStat');s.textContent=t||'';s.className='sx-stat'+(k?' '+k:'')}
+function sxReset(){if(!sx)return;sx.arm=null;sx.sure=false;$('#sxDel').textContent=sx.only?'SKIP THIS DAY':'DELETE';$('#sxBack').textContent='BACK TO NORMAL';$('#sxSave').textContent=sx.skipped?'PUT BACK':sx.done?'REOPEN':sx.id?'SAVE':'ADD'}
+const sxDay=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+/* A repeating event: change only the day that was clicked, or every week. */
+function sxScope(one){const it=sx.it;sx.only=one?sx.day:'';$('#sxOne').setAttribute('aria-pressed',one);$('#sxAll').setAttribute('aria-pressed',!one);
+  $('#sx-date').value=one?sx.day:it.date||'';$('#sxMore').hidden=one;if(one)$('#sxDateL').textContent='Day';else sxRepeat();
+  $('#sxNote').textContent=one?'The other weeks stay as they are.':'Changes count for every week.';sxReset();sxStat('')}
+function sxRepeat(){const on=daysRead($('#sx-days')).length>0;$('#sxUntilF').style.visibility=on?'':'hidden';$('#sxDateL').textContent=on?'Starts on (optional)':'Day'}
+function sxOpen(what,it,day,skipped){
+  sx={what,id:it.id||'',done:!!it.done,arm:null,sure:false,busy:false,back:document.activeElement,it,day,only:'',skipped:!!skipped};const ev=what==='event',ses=ev&&!!it.task;
+  $('#sxTitle').textContent=(sx.id?(sx.done?'Finished ':'Change '):'Add ')+(ses?'work session':ev?'event':'task');if(skipped)$('#sxTitle').textContent='Skipped on '+sxDay(day);
+  $('#sxEvent').hidden=!ev;$('#sxTask').hidden=ev;$('#sxMore').hidden=ses;
+  const n=$('#sxNote');n.textContent=ses?'Planned work for this task. You can move or delete it. To change the task itself, click it in the list under the week.':skipped?'It is off for this day only. Put it back if it happens after all.':ev&&it.of?'This was changed for one day of an event that repeats.':'';
+  $('#sx-name').value=it.title||'';
+  if(ev){$('#sx-date').value=it.date||'';$('#sx-start').value=it.start||'';$('#sx-end').value=it.end==='24:00'?'00:00':it.end||'';dayBtns($('#sx-days'),it.days);$('#sx-until').value=it.until||'';$('#sx-kind').value=it.kind||'flexible';sxRepeat();
+    const rep=!skipped&&!!(it.days&&it.days.length&&day);$('#sxScope').hidden=!rep;if(skipped){$('#sx-date').value=day;$('#sxDateL').textContent='Day';$('#sxMore').hidden=true}
+    if(rep){$('#sxOne').textContent='ONLY '+sxDay(day).toUpperCase();sxScope(true)}}
+  else{$('#sxScope').hidden=true;$('#sx-due').value=it.due_date||'';$('#sx-duet').value=it.due_time||'';$('#sx-h').value=it.estimate?Math.floor(it.estimate/60):1;$('#sx-m').value=it.estimate?it.estimate%60:0;$('#sx-imp').value=it.importance||'normal'}
+  $$('#sxForm input,#sxForm select').forEach(i=>i.disabled=sx.done||sx.skipped);$('#sx-name').disabled=sx.done||sx.skipped||ses;n.hidden=!n.textContent;
+  $('#sxDel').hidden=!sx.id||sx.skipped;$('#sxBack').hidden=!(ev&&it.of);$('#sxDone').hidden=ev||!sx.id||sx.done;sxStat('');sxReset();sxBusy(false);
+  vis($('#sx'),true);(sx.skipped?$('#sxSave'):sx.done?$('#sxCancel'):ses?$('#sx-date'):$('#sx-name')).focus()}
+function sxClose(){if(!sx)return;const b=sx.back;sx=null;vis($('#sx'),false);if(b&&b.isConnected)b.focus()}
+function sxBusy(on){if(sx)sx.busy=on;$$('#sxForm button').forEach(b=>b.disabled=on)}
+function sxSend(act){if(!sx||sx.busy)return;
+  if(!(ws&&ws.readyState===1)){sxStat('Not connected to __NAME__ right now. Try again in a moment.','err');return}
+  const c={what:sx.what,do:act,id:sx.id,only:sx.only};
+  if(act==='restore'){c.id=sx.skipped?sx.id:sx.it.of;c.only=sx.skipped?sx.day:sx.it.of_date}
+  if(act==='save'){c.title=$('#sx-name').value;
+    if(sx.what==='event')Object.assign(c,{date:$('#sx-date').value,start:$('#sx-start').value,end:$('#sx-end').value,days:daysRead($('#sx-days')),until:$('#sx-until').value,kind:$('#sx-kind').value});
+    else Object.assign(c,{due:$('#sx-due').value,due_time:$('#sx-duet').value,minutes:Math.round((+$('#sx-h').value||0)*60+(+$('#sx-m').value||0)),importance:$('#sx-imp').value})}
+  sx.act=act;sx.req=++sxReq+'-'+Date.now();const sure=sx.sure&&sx.arm===act;sxBusy(true);sxStat('Saving...');send({type:'schedule_edit',req:sx.req,change:c,sure,start:schedStart})}
+function sxAnswer(m){if(!sx||m.req!==sx.req)return;sxBusy(false);
+  if(m.ok){sxClose();toast(m.text,m.text.length>60?9000:0);return}
+  if(m.ask){sx.sure=true;sx.arm=sx.act;sxStat(m.text,'ask');const b=sx.act==='delete'?$('#sxDel'):sx.act==='restore'&&!sx.skipped?$('#sxBack'):$('#sxSave');b.textContent=sx.act==='delete'?'DELETE ANYWAY':sx.act==='restore'?'PUT BACK ANYWAY':'SAVE ANYWAY';b.focus();return}
+  sxReset();sxStat(m.text,'err')}
+$('#sxForm').addEventListener('submit',e=>{e.preventDefault();if(!sx)return;const act=sx.skipped?'restore':sx.done?'reopen':'save';if(sx.arm!==act)sxReset();sxSend(act)});
+$('#sxForm').addEventListener('input',()=>{sxReset();sxStat('')});
+$('#sxOne').onclick=()=>sxScope(true);$('#sxAll').onclick=()=>sxScope(false);$('#sxBack').onclick=()=>{if(sx.arm!=='restore')sxReset();sxSend('restore')};
+$('#sxDel').onclick=()=>{if(!sx)return;if(sx.only){sxSend('delete');return}if(sx.arm!=='delete'){sxReset();sx.arm='delete';$('#sxDel').textContent='YES, DELETE';
+  sxStat(`Delete ${$('#sx-name').value||'this'}${sx.what==='event'&&daysRead($('#sx-days')).length?' every week':sx.what==='task'?' and its planned work sessions':''}? This can't be undone.`,'ask');return}sxSend('delete')};
+$('#sxDone').onclick=()=>{sxReset();sxSend('done')};$('#sxCancel').onclick=sxClose;
+$('#sx').addEventListener('mousedown',e=>{if(e.target===$('#sx'))sxClose()});
+$('#sx-days').addEventListener('click',e=>{const d=e.target.closest('.day');if(!d)return;d.setAttribute('aria-pressed',d.getAttribute('aria-pressed')==='true'?'false':'true');sxRepeat();sxReset();sxStat('')});
+$('#sx').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=$$('input,select,button',$('#sxForm')).filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;
+  if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}});
+function sxNewEvent(date,start){const s=start??960;sxOpen('event',{date:date||isoDay(new Date()),start:hhmm(s),end:hhmm(Math.min(s+60,1439))})}
+$('#schedAdd').onclick=()=>sxNewEvent();
+$('#taskAdd').onclick=()=>sxOpen('task',{});
+function gridPick(e){const b=e.target.closest('.tg-b');
+  if(b){if(b.classList.contains('prot')){toast(b.title+' is protected time. It can\'t be changed here.');return}
+    const day=b.closest('.tg-c').dataset.date,D=lastSched.days.find(d=>d.date===day),gone=b.classList.contains('skip'),it=D&&(gone?D.skipped:D.events).find(x=>x.id===b.dataset.id);if(it)sxOpen('event',it,day,gone);return}
+  const c=e.target.closest('.tg-c');if(!c||e.type==='keydown')return;
+  sxNewEvent(c.dataset.date,Math.min(1410,Math.max(0,gridLo+Math.floor((e.clientY-c.getBoundingClientRect().top)/HH*2)*30)))}
+const keyPick=f=>e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-id]')){e.preventDefault();f(e)}};
+function taskPick(e){const r=e.target.closest('.trow[data-id]'),t=r&&lastSched.tasks.find(x=>x.id===r.dataset.id);if(t)sxOpen('task',t)}
+$('#schedGrid').addEventListener('click',gridPick);$('#schedGrid').addEventListener('keydown',keyPick(gridPick));
+$('#schedTasks').addEventListener('click',taskPick);$('#schedTasks').addEventListener('keydown',keyPick(taskPick));
 $('#sc-school').addEventListener('submit',e=>{e.preventDefault();saveCard('school',{school:{days:daysRead($('#s-school .days')),start:$('#s-school-start').value,end:$('#s-school-end').value}})});
 $('#b-setup').onclick=()=>wizOpen();
 

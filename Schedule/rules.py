@@ -17,7 +17,7 @@ def _applies(ev: dict, day: date) -> bool:
             return False
         if ev.get("until") and day > date.fromisoformat(ev["until"]):
             return False
-        return True
+        return day.isoformat() not in (ev.get("skip") or ())      # cancelled or changed for just this day
     return ev.get("date") == day.isoformat()
 
 

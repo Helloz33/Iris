@@ -31,6 +31,7 @@ import Updates
 from Personality import greeting
 import paths
 from Schedule import notes as notes_tools
+from Schedule import edit as schedule_edit
 from Schedule import timers, week_view
 from Tools import SANDBOX, listen, notes_view, reminders, set_confirm_handler, speak
 from Tools import screen, system
@@ -60,7 +61,7 @@ CATEGORY = {
     "edit_file": "FILES", "delete_file": "FILES",
     "run_python": "RUN", "web_search": "WEB", "get_time": "RUN",
     "remember": "MEMORY", "recall": "MEMORY", "forget": "MEMORY",
-    "list_schedule": "RUN", "when_is": "RUN", "add_event": "RUN", "place_event": "RUN", "clear_day": "RUN", "add_note": "RUN", "set_timer": "RUN", "cancel_timer": "RUN", "list_timers": "RUN", "list_notes": "RUN", "complete_note": "RUN", "clear_notes": "RUN", "update_event": "RUN",
+    "list_schedule": "RUN", "when_is": "RUN", "add_event": "RUN", "place_event": "RUN", "clear_day": "RUN", "add_note": "RUN", "set_timer": "RUN", "cancel_timer": "RUN", "list_timers": "RUN", "list_notes": "RUN", "complete_note": "RUN", "clear_notes": "RUN", "update_event": "RUN", "restore_day": "RUN",
     "delete_event": "RUN", "set_goal": "RUN", "set_day_off": "RUN", "adjust_homework": "RUN", "plan_week": "RUN",
     "add_task": "RUN", "list_tasks": "RUN", "update_task": "RUN", "log_task_progress": "RUN", "delete_task": "RUN",
     "open_item": "RUN", "save_link": "RUN", "list_links": "RUN", "get_weather": "WEB",
@@ -140,7 +141,7 @@ def describe(name: str, kwargs: dict, result) -> str:
         return f"{kwargs.get('minutes', '')} min {kwargs.get('date', 'today')}"
     if name in ("set_day_off", "clear_day"):
         return str(kwargs.get("start_date", ""))
-    if name in ("update_event", "delete_event"):
+    if name in ("update_event", "delete_event", "restore_day"):
         return str(kwargs.get("event_id", ""))
     if name in ("list_schedule", "plan_week"):
         return str(kwargs.get("start_date", "")) or "this week"
@@ -261,7 +262,7 @@ hub = Hub()
 
 NOTE_TOOLS = {"add_note", "list_notes", "complete_note", "clear_notes"}
 SCHEDULE_TOOLS = {"add_event", "place_event", "clear_day", "update_event", "delete_event", "set_goal", "set_day_off",
-                  "adjust_homework", "plan_week", "add_task", "update_task", "log_task_progress", "delete_task"}
+                  "adjust_homework", "plan_week", "restore_day", "add_task", "update_task", "log_task_progress", "delete_task"}
 
 
 def instrument_tools() -> None:
@@ -316,6 +317,22 @@ def schedule_view(start: str = "") -> dict:
     view = week_view(start)
     view["type"] = "schedule"
     return view
+
+
+def edit_schedule(msg: dict) -> None:
+    """The user added, changed or deleted something by clicking in the SCHEDULE tab."""
+    change = msg.get("change") if isinstance(msg.get("change"), dict) else {}
+    try:
+        result = schedule_edit.apply(change, bool(msg.get("sure")))
+    except Exception as exc:                      # never leave the form waiting for an answer
+        print(f"[schedule] {exc!r}")
+        result = {"ok": False, "text": "Something went wrong, so nothing was saved.", "ask": False}
+    hub.emit({"type": "schedule_edited", "req": msg.get("req"), **result})
+    if result["ok"]:
+        done = "deleted" if change.get("do") == "delete" else "ok"
+        hub.add_log("schedule_edit", "RUN", result["text"][:160], done)
+        hub.emit(schedule_view(str(msg.get("start", ""))))
+        hub.emit(notes_view())                    # its COMING UP list comes from the schedule
 
 
 def quiet_info() -> dict:
@@ -1047,7 +1064,10 @@ def handle(msg: dict) -> None:
     elif kind == "list_memories":
         hub.emit(memory_list())
     elif kind == "list_schedule":
-        hub.emit(schedule_view(str(msg.get("start", ""))))
+        # In its own thread: the schedule is locked while Iris waits for a Yes/No, and this loop must hear the answer.
+        threading.Thread(target=lambda: hub.emit(schedule_view(str(msg.get("start", "")))), daemon=True).start()
+    elif kind == "schedule_edit":
+        threading.Thread(target=edit_schedule, args=(msg,), daemon=True).start()
     elif kind == "list_notes":
         hub.emit(notes_view())
     elif kind in ("toggle_note", "delete_note"):

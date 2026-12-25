@@ -12,6 +12,7 @@ import Strings
 import Personality
 from Schedule import (
     day_summary,
+    find_repeats,
     find_rename_target,
     is_confirmation,
     parse_add_request,
@@ -21,6 +22,7 @@ from Schedule import (
     parse_note_request,
     parse_place_request,
     parse_remove_event,
+    parse_skip_request,
     parse_task_request,
     parse_timer_request,
     remove_described,
@@ -49,6 +51,9 @@ def _quick_schedule(user_text: str) -> str | None:
     off = _quick_dayoff(user_text, previous)
     if off:
         return off
+    skipped = _quick_skip(user_text)
+    if skipped:
+        return skipped
     cleared = _quick_clear(user_text)
     if cleared:
         return cleared
@@ -187,6 +192,29 @@ def _speak_list(result: str) -> str:
     return re.sub(r"\s*\[[0-9a-f]{4}\]", "", result)
 
 
+def _quick_skip(user_text: str) -> str | None:
+    """'skip robotics tomorrow', 'robotics is cancelled on Wednesday', 'robotics is back on for Wednesday' ->
+    just that day of the repeating event. Anything that isn't a repeating event is left to the other paths."""
+    try:
+        parsed = parse_skip_request(user_text)
+        hits = find_repeats(**parsed) if parsed else []
+    except Exception:
+        return None
+    if not hits:
+        return None
+    titles = list(dict.fromkeys(title for _, title, _ in hits))
+    if len({event_id for event_id, _, _ in hits}) > 1:
+        return ("Which one do you mean: " + " or ".join(titles) + "?" if len(titles) > 1 else
+                f"{titles[0]} is on your schedule more than once. Click the right one in the SCHEDULE tab.")
+    if parsed["back"]:
+        results = [str(FUNCTIONS["restore_day"](event_id=i, day=day)) for i, _, day in hits]
+    else:
+        results = [str(FUNCTIONS["delete_event"](event_id=i, only_on=day)) for i, _, day in hits]
+    if any("declined" in r for r in results):
+        return "Okay, I left it as it was."
+    return " ".join(dict.fromkeys(r.removeprefix("Error: ") for r in results))
+
+
 def _quick_clear(user_text: str) -> str | None:
     """'remove all items on the Monday schedule' -> clear_day, handled directly."""
     try:
@@ -221,7 +249,7 @@ def _quick_remove(user_text: str) -> str | None:
         parsed = parse_remove_event(user_text)
         if not parsed:
             return None
-        result = remove_described(**parsed)
+        result = remove_described(**parsed, delete=FUNCTIONS["delete_event"])
     except Exception:
         return None
     if not result:

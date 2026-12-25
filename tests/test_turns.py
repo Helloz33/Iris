@@ -31,6 +31,36 @@ for other in ["when is the next solar eclipse", "when is my birthday", "what's d
 Agent.Llm.chat = lambda *a, **k: (_ for _ in ()).throw(AssertionError("the model was asked"))
 assert Agent.run_turn("when's my quiz?") == "Bio quiz is due Fri Dec 4."
 
+# --- a repeating event: the model leaves out which day (the real one does), so the user's words decide ---------
+from Schedule import store
+def model_calls(name, **args):
+    """The model calls this tool once, then says it's done."""
+    steps = [SimpleNamespace(content="", role="assistant", tool_calls=[SimpleNamespace(function=SimpleNamespace(name=name, arguments=args))]),
+             SimpleNamespace(content="Okay.", tool_calls=[], role="assistant")]
+    Agent.Llm.chat = lambda *a, **k: SimpleNamespace(message=steps.pop(0))
+def robotics(): return [e for e in store._load()["events"] if e["title"] == "Robotics"]
+def again():
+    for e in robotics():
+        FUNCTIONS["delete_event"](event_id=e["id"], only_on="all") if e.get("days") else None
+    assert FUNCTIONS["add_event"](title="Robotics", start="17:00", end="18:00", repeat_days="mon,wed").startswith("Added")
+Agent._phrase = QuickPaths.phrase = lambda text, *a, **k: text
+for words, gone in [("coach said robotics isn't happening this Wednesday, take that one off", False),
+                    ("I quit robotics, take it off my schedule", True)]:
+    for extra in ({}, {"only_on": "all"}):                     # "all" from the model doesn't beat a day you named
+        again(); model_calls("delete_event", event_id="Robotics", **extra); Agent.run_turn(words)
+        assert (not robotics()) if gone else robotics()[0].get("skip") == ["2026-12-02"], (words, extra, robotics())
+again(); model_calls("delete_event", event_id="Robotics")
+said = Agent.run_turn("take robotics off my schedule please buddy")
+assert "repeats every Monday and Wednesday" in said and "every week" in said and "skip" not in robotics()[0], said
+model_calls("update_event", event_id="Robotics", start="18:45", end="19:45")
+Agent.run_turn("this Wednesday robotics runs from 6:45 to 7:45 pm instead, just this once")
+assert [(e.get("days"), e["start"]) for e in robotics()] == [(["MO", "WE"], "17:00"), (None, "18:45")], robotics()
+model_calls("update_event", event_id=robotics()[0]["id"], start="17:15", end="18:00")
+Agent.run_turn("from now on robotics starts at 5:15")
+assert robotics()[0]["start"] == "17:15"
+store._save({**store._load(), "events": []})
+Memory.history.clear()
+
 # --- a stopped turn is cancelled ---------------------------------------------------------------------
 Memory.history.clear()
 inside, release, ran = threading.Event(), threading.Event(), []

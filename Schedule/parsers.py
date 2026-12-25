@@ -506,6 +506,69 @@ def parse_remove_event(text: str) -> dict | None:
             "every_week": bool(_EVERY_WEEK.search(t))}
 
 
+_SKIP_LEAD = re.compile(r"^\W*(?:(?:hey|ok|okay|so|please|iris|jarvis|well|oh|actually|just|also|can\s+you|could\s+you|"
+                        r"i\s+want\s+to|i\s+need\s+to|let'?s)[\s,]+)*", re.I)
+_BACK = [re.compile(r"^(?:put|bring)\s+(?P<n>.+?)\s+back\b(?P<r>.*)$", re.I),
+         re.compile(r"^un-?skip\s+(?P<n>.+)$", re.I),
+         re.compile(r"^(?P<n>.+?)\s+(?:is|are)\s+(?:back\s+on|not\s+cancell?ed|not\s+skipped)\b(?P<r>.*)$", re.I),
+         re.compile(r"^(?P<n>.+?)\s+(?:isn't|aren't)\s+cancell?ed\b(?P<r>.*)$", re.I)]
+_SKIP = [re.compile(r"^(?:(?:i'm|i\s+am|i'll|i\s+will|we're|we\s+are)\s+(?:going\s+to\s+|gonna\s+)?(?:be\s+)?)?(?:skip|skipping|miss|missing)\s+(?P<n>.+)$", re.I),
+         re.compile(r"^(?P<n>.+?)\s*(?:'s|\bis|\bare|\bwas|\bgot|\bhas\s+been|\bwill\s+be)\s+(?:cancell?ed|called\s+off|skipped)\b(?P<r>.*)$", re.I),
+         re.compile(r"^(?:there's|there\s+is|there\s+are|i\s+have|we\s+have|i've\s+got)?\s*no\s+(?P<n>.+)$", re.I),
+         re.compile(r"^(?:i|we)\s+(?:don't|do\s+not|won't)\s+have\s+(?P<n>.+)$", re.I)]
+
+
+def parse_skip_request(text: str) -> dict | None:
+    """'skip robotics tomorrow' / 'robotics is cancelled on Wednesday' / 'cancel robotics on Dec 30' / 'robotics is
+    back on for Wednesday' -> {"name", "ranges", "start", "back"}: one day of a repeating event (events.find_repeats
+    decides if there is one). No day said = ranges []. None when it says "every week" or is about something else."""
+    t = " ".join(str(text).replace("\u2019", "'").replace(",", " ").split()).strip(" .!")
+    asked = bool(re.match(r"^\W*(?:\w+\s+){0,3}(?:can|could)\s+you\b", t, re.I))
+    if not t or _EVERY_WEEK.search(t) or (t.endswith("?") and not asked):
+        return None
+    t = _SKIP_LEAD.sub("", t, count=1).strip(" ?")
+    if re.match(r"(?:is|are|was|did|do|does|what|when|why|how|which|who|if|will)\b", t, re.I):
+        return None
+    ranges = _date_ranges(t)
+    start = None
+    if is_removal(t):                               # 'cancel robotics': only with a day, else ask as before
+        parsed = parse_remove_event(t) if ranges else None
+        if not parsed or re.search(r"\b(?:and|everything|all)\b", _DATEWORD.sub(" ", t), re.I):
+            return None
+        rest, start, back = _REMOVE_LEAD.sub("", t, count=1), parsed["start"], False
+    else:
+        back = True
+        found = next((m for m in (p.match(t) for p in _BACK) if m), None)
+        if not found:
+            back = False
+            found = next((m for m in (p.match(t) for p in _SKIP) if m), None)
+        if not found:
+            return None
+        rest = found.group("n")
+    rest = _DATEWORD.sub(" ", rest)
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z'+&-]*", rest)
+             if w.lower() not in _REMOVE_FILL | {"this", "next", "week's", "only", "just", "once", "practice", "class", "it", "that"}]
+    if len(words) > 4 or (not words and start is None):
+        return None
+    return {"name": " ".join(words).lower(), "ranges": ranges, "start": start, "back": back}
+
+
+_FOR_GOOD = re.compile(r"\b(?:complete(?:ly)?|entire(?:ly)?|altogether|any\s?more|quit|no\s+longer|all\s+of\s+(?:it|them))\b", re.I)
+_EVERY_DAY_NAME = re.compile(r"\b(?:every|each|all)\s+(?:mon|tue|wed|thu|fri|sat|sun)|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b", re.I)
+
+
+def one_day_or_all(text: str) -> str:
+    """For a change to a repeating event: the one day these words name (YYYY-MM-DD), "all" for every week, or ""
+    when they don't say."""
+    t = " ".join(str(text or "").split())
+    if _EVERY_DAY_NAME.search(t):
+        return ""
+    if _EVERY_WEEK.search(t) or _FOR_GOOD.search(t):
+        return "all"
+    ranges = _date_ranges(t)
+    return ranges[0][0] if len(ranges) == 1 and ranges[0][0] == ranges[0][1] else ""
+
+
 def sounds_like_add(text: str) -> bool:
     """An add request with numbers in it that parse_add_request could not read
     (e.g. speech recognition turned 6:40 into '6: 4')."""

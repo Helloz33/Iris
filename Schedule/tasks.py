@@ -719,6 +719,8 @@ def tasks_view() -> list[dict]:
         open_ = t.get("status", "open") == "open"
         level = effective_priority(data, t, today, now_min) if open_ else t.get("importance", "normal")
         out.append({"id": t["id"], "title": t["title"], "due": _due_label(t, today), "done": not open_,
+                    "due_date": t["due"], "due_time": t.get("due_time", ""),
+                    "importance": t.get("importance", "normal"),
                     "estimate": int(t["estimate"]), "progress": min(int(t.get("done", 0)), int(t["estimate"])),
                     "planned": _planned(data, t, today, now_min) if open_ else 0,
                     "priority": level, "raised": open_ and level != t.get("importance", "normal"),

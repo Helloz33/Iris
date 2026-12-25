@@ -202,17 +202,34 @@ def _run(*command: str) -> None:
     subprocess.run(command, check=True, capture_output=True, timeout=300)
 
 
+def _attach(dmg: Path, mount: str) -> None:
+    """Open the .dmg. Apple is phasing hdiutil out, so if it's missing or fails, use its newer replacement."""
+    try:
+        _run("/usr/bin/hdiutil", "attach", str(dmg), "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount)
+    except (OSError, subprocess.SubprocessError):
+        _run("/usr/sbin/diskutil", "image", "attach", "--readOnly", "--nobrowse", "--mountPoint", mount, str(dmg))
+
+
+def _detach(mount: str) -> None:
+    for command in (["/usr/bin/hdiutil", "detach", mount, "-force"], ["/usr/sbin/diskutil", "eject", mount]):
+        try:
+            if subprocess.run(command, capture_output=True, timeout=60).returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
 def unpack(dmg: Path, info: dict, app: Path) -> Path:
     """Copy the new app out of the .dmg to a hidden folder next to the old one, and look at it once more."""
     new = app.parent / f".{app.stem}-new.app"
     shutil.rmtree(new, ignore_errors=True)
     mount = tempfile.mkdtemp(prefix="iris-update-")
     try:
-        _run("/usr/bin/hdiutil", "attach", str(dmg), "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount)
+        _attach(dmg, mount)
         try:
             _run("/usr/bin/ditto", os.path.join(mount, "Iris.app"), str(new))
         finally:
-            subprocess.run(["/usr/bin/hdiutil", "detach", mount, "-force"], capture_output=True, timeout=60)
+            _detach(mount)
         _run("/usr/bin/codesign", "--verify", "--deep", "--strict", str(new))      # nothing damaged or missing
         plist = plistlib.loads((new / "Contents" / "Info.plist").read_bytes())
         if plist.get("CFBundleIdentifier") != BUNDLE_ID or plist.get("IrisVersion") != info["version"]:

@@ -2,6 +2,7 @@
 the Python function behind each name (FUNCTIONS). Server.py wraps FUNCTIONS to log every call."""
 from __future__ import annotations
 
+from Schedule.events import delete_event_tool
 from Tools import (
     add_event,
     add_task,
@@ -16,7 +17,7 @@ from Tools import (
     clear_notes,
     complete_note,
     create_file,
-    delete_event,
+    restore_day,
     delete_file,
     edit_file,
     forget,
@@ -418,6 +419,10 @@ TOOLS = [
                     "end": {"type": "string"},
                     "repeat_days": {"type": "string"},
                     "until": {"type": "string"},
+                    "only_on": {
+                        "type": "string",
+                        "description": "For one day of a repeating event: that day (YYYY-MM-DD). Every other week stays.",
+                    },
                 },
                 "required": ["event_id"],
             },
@@ -433,7 +438,13 @@ TOOLS = [
             ),
             "parameters": {
                 "type": "object",
-                "properties": {"event_id": {"type": "string"}},
+                "properties": {
+                    "event_id": {"type": "string"},
+                    "only_on": {
+                        "type": "string",
+                        "description": "For a repeating event: the one day to skip or cancel (YYYY-MM-DD), or \"all\" for every week.",
+                    },
+                },
                 "required": ["event_id"],
             },
         },
@@ -763,7 +774,8 @@ FUNCTIONS = {
     "complete_note": complete_note,
     "clear_notes": clear_notes,
     "update_event": update_event,
-    "delete_event": delete_event,
+    "delete_event": delete_event_tool,
+    "restore_day": restore_day,          # used by QuickPaths and the SCHEDULE tab, not offered to the model
     "set_goal": set_goal,
     "set_day_off": set_day_off,
     "adjust_homework": adjust_homework,

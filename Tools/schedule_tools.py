@@ -15,7 +15,7 @@ from Schedule import (
     clear_day,
     clear_notes,
     complete_note,
-    delete_event,
+    delete_event, restore_day,
     list_notes,
     list_schedule,
     when_is,
