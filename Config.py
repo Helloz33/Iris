@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()  # reads .env in the current directory, if present
 
 # This version. Updates.py compares it with the newest release. x.y.z, or x.y.z-testN for a test build.
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 NAME = "Iris"                 # the assistant's name: used in the persona, the UI, notifications and the wake phrase
 USER_ADDRESS = "sir"          # how the assistant addresses you; "" to never address you

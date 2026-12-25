@@ -119,15 +119,18 @@ if not sys.platform.startswith("win"):
         exe = path / "Contents" / "MacOS" / "Iris"
         exe.write_text("#!/bin/bash\n" + body)
         exe.chmod(0o755)
-    def swap(new_body, wait_close="20", iris_seconds="1"):
+    def swap(new_body, wait_close="20", iris_seconds="1", locked=False):
         base = Path(tempfile.mkdtemp()) / "My Apps"
-        app, new = base / "Iris.app", base / ".Iris-new.app"
+        app, new = base / "Iris.app", (U.folder() if locked else base) / ".Iris-new.app"
         fake_app(app, f"echo old >> '{base}/ran'\n")
         fake_app(new, new_body.replace("BASE", str(base)))
         (base / "ran").write_text("")
         U.folder().mkdir(exist_ok=True)
         for f in ("started", "failed", "pending"):
             (U.folder() / f).unlink(missing_ok=True)
+        if locked:                                       # like /Applications for someone who isn't an administrator
+            base.chmod(0o555)
+            assert U._swap_inside(app)
         iris = subprocess.Popen(["sleep", iris_seconds])
         threading.Thread(target=iris.wait, daemon=True).start()
         os.environ["WAIT_CLOSE"] = wait_close
@@ -160,6 +163,24 @@ if not sys.platform.startswith("win"):
     base, app, iris = swap(good, wait_close="2", iris_seconds="4")      # Iris doesn't close: nothing is swapped
     until(lambda: (U.folder() / "failed").exists() and only(base))
     assert "echo old" in (app / "Contents/MacOS/Iris").read_text() and "too long to close" in U.mark_started()
+
+    # The same in a folder this account can't change: only the inside of Iris.app is swapped, and put back on a crash.
+    if os.getuid():
+        clean = lambda: not list(U.folder().glob("old-contents")) and not list(U.folder().glob(".Iris-new.app"))
+        base, app, iris = swap(good, locked=True)
+        until(lambda: clean() and only(base) and (base / "ran").read_text() == "new\n")
+        assert "echo new" in (app / "Contents/MacOS/Iris").read_text() and not (U.folder() / "failed").exists()
+        base.chmod(0o755)
+        base, app, iris = swap("exit 1\n", locked=True)
+        until(lambda: clean() and only(base) and (base / "ran").read_text() == "old\n")
+        assert "echo old" in (app / "Contents/MacOS/Iris").read_text() and "didn't start" in U.mark_started()
+        # The app isn't this account's either: say what to do instead.
+        U.app_bundle = lambda: app
+        assert U.cannot_install(info) == ""
+        app.chmod(0o555)
+        assert "inside your home folder" in U.cannot_install(info)
+        app.chmod(0o755); base.chmod(0o755)
+        U.app_bundle = real
 
 # Opening the .dmg: when Apple's old tool is gone or fails, the newer one is used (and only then).
 import subprocess

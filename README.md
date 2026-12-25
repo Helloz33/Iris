@@ -1,4 +1,4 @@
-# Iris V1.0 (formerly Jarvis)
+# Iris V1.0.1 (formerly Jarvis)
 
 A local, voice-first assistant built around Ollama, with a holographic control-center UI, a personality, long-term memory, a clock, a schedule you can talk to (with spoken reminders and a Reminders tab for "don't forget" notes), a "Iris wake up" wake word, tasks with deadlines that plan themselves, filesystem tools, a controlled Python runner, Tavily web search, and a permanent log book.
 
@@ -383,6 +383,10 @@ launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
 ```
 
 Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
+
+## What's new in V1.0.1
+
+- **UPDATE works without an administrator account:** when a Mac account can't change the Applications folder, Iris swaps what's inside her own app instead. If the app belongs to someone else, she says where to put her own copy.
 
 ## What's new in V1.0
 

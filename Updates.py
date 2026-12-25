@@ -148,6 +148,18 @@ def app_bundle() -> Path | None:
     return app if app.suffix == ".app" else None
 
 
+def _swap_inside(app: Path) -> bool:
+    """True when this account can't change the folder Iris is in (not an administrator, /Applications), but the app
+    itself is its own: then only what's inside Iris.app is swapped."""
+    if os.access(app.parent, os.W_OK):
+        return False
+    try:
+        return (os.access(app, os.W_OK) and os.access(app / "Contents", os.W_OK)
+                and app.stat().st_dev == paths.DATA_ROOT.stat().st_dev)       # same disk: a move, never half a copy
+    except OSError:
+        return False
+
+
 def cannot_install(info: dict) -> str:
     """Why the UPDATE button can't do it by itself ("" = it can)."""
     app = app_bundle()
@@ -155,8 +167,9 @@ def cannot_install(info: dict) -> str:
         return "This copy runs from the source code, so get the new version from GitHub."
     if str(app).startswith("/Volumes/") or "/AppTranslocation/" in str(app):
         return "Move Iris to your Applications folder first, then update."
-    if not os.access(app.parent, os.W_OK):
-        return "This Mac account can't change that folder, so get the new version from GitHub."
+    if not os.access(app.parent, os.W_OK) and not _swap_inside(app):
+        return ("This Mac account can't change this copy of Iris. Copy Iris into the Applications folder inside your home "
+                "folder and open her from there: then she can update herself.")
     try:
         need = [int(n) for n in info["min_macos"].split(".")]
         if need > [int(n) for n in platform.mac_ver()[0].split(".")]:
@@ -220,8 +233,9 @@ def _detach(mount: str) -> None:
 
 
 def unpack(dmg: Path, info: dict, app: Path) -> Path:
-    """Copy the new app out of the .dmg to a hidden folder next to the old one, and look at it once more."""
-    new = app.parent / f".{app.stem}-new.app"
+    """Copy the new app out of the .dmg to a hidden folder next to the old one (or to the update folder, when that
+    folder can't be changed), and look at it once more."""
+    new = (folder() if _swap_inside(app) else app.parent) / f".{app.stem}-new.app"
     shutil.rmtree(new, ignore_errors=True)
     mount = tempfile.mkdtemp(prefix="iris-update-")
     try:
@@ -253,7 +267,12 @@ def unpack(dmg: Path, info: dict, app: Path) -> Path:
 # $6 the data folder, if IRIS_DATA_DIR is set.
 HELPER = r"""#!/bin/bash
 APP="$1"; NEW="$2"; PID="$3"; DIR="$4"; VERSION="$5"; DATA="$6"
-OLD="$(dirname "$APP")/.$(basename "$APP" .app)-old.app"
+# Next to the old app: swap the whole app. In the update folder (Iris's own folder is locked): swap what's inside it.
+if [ "$(dirname "$NEW")" = "$(dirname "$APP")" ]; then
+    HERE="$APP"; NEXT="$NEW"; OLD="$(dirname "$APP")/.$(basename "$APP" .app)-old.app"
+else
+    HERE="$APP/Contents"; NEXT="$NEW/Contents"; OLD="$DIR/old-contents"
+fi
 running() { ps -axww -o pid=,command= | awk -v exe="$APP/Contents/MacOS/" '{p=$1; sub(/^ *[0-9]+ /,""); if (index($0,exe)==1) print p}'; }
 start() { if [ -n "$DATA" ]; then open -n --env "IRIS_DATA_DIR=$DATA" "$APP"; else open -n "$APP"; fi; }
 fail() { rm -f "$DIR/pending"; echo "$1" > "$DIR/failed"; }
@@ -262,8 +281,9 @@ for _ in $(seq 1 "${WAIT_CLOSE:-240}"); do kill -0 "$PID" 2>/dev/null || break; 
 if kill -0 "$PID" 2>/dev/null; then fail "closing"; rm -rf "$NEW"; exit 1; fi
 
 rm -rf "$OLD"; rm -f "$DIR/started" "$DIR/failed"
-if ! mv "$APP" "$OLD"; then fail "swap"; rm -rf "$NEW"; start; exit 1; fi
-if ! mv "$NEW" "$APP"; then mv "$OLD" "$APP"; fail "swap"; rm -rf "$NEW"; start; exit 1; fi
+if ! mv "$HERE" "$OLD"; then fail "swap"; rm -rf "$NEW"; start; exit 1; fi
+if ! mv "$NEXT" "$HERE"; then mv "$OLD" "$HERE"; fail "swap"; rm -rf "$NEW"; start; exit 1; fi
+touch "$APP"
 echo "$VERSION" > "$DIR/pending"
 start
 
@@ -271,14 +291,15 @@ start
 # if it isn't running for 20 seconds in a row, it crashed.
 gone=0
 for _ in $(seq 1 600); do
-    if [ "$(cat "$DIR/started" 2>/dev/null)" = "$VERSION" ]; then rm -rf "$OLD"; exit 0; fi
+    if [ "$(cat "$DIR/started" 2>/dev/null)" = "$VERSION" ]; then rm -rf "$OLD" "$NEW"; exit 0; fi
     if [ -n "$(running)" ]; then gone=0; else gone=$((gone+1)); fi
     [ "$gone" -ge 20 ] && break
     sleep 1
 done
 for p in $(running); do kill -9 "$p"; done
 sleep 1
-mv "$APP" "$NEW" && mv "$OLD" "$APP"
+mv "$HERE" "$NEXT" && mv "$OLD" "$HERE"
+touch "$APP"
 fail "start"
 rm -rf "$NEW"
 start
