@@ -103,6 +103,9 @@ def tidy(text: str) -> str:
     text = " ".join(str(text or "").split())
     if re.sub(r"[^a-z ]", "", text.lower()).strip() in _FILLER:
         return ""                                   # Whisper's habit of "hearing" these in silence or noise
+    # A clipped "What's" is heard as "That's": "That's the current stock price of Nvidia." was a question.
+    text = re.sub(r"^That(?:'|\u2019)s (the (?:current|latest|newest|weather|temperature|forecast|time|date|score|news"
+                  r"|(?:stock )?price)\b[^.?!]*)[.?!]?$", r"What's \1?", text)
     # "twenty-five minutes" -> "25 minutes" (the timer would otherwise read only the "five")
     text = re.sub(r"\b(twenty|thirty|forty|fifty)[- ](one|two|three|four|five|six|seven|eight|nine)\b",
                   lambda m: str(_TENS[m.group(1).lower()] + _ONES[m.group(2).lower()]), text, flags=re.I)

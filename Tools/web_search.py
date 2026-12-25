@@ -17,7 +17,7 @@ def _plain_reason(exc: Exception) -> str:
     if any(w in text for w in ("connect", "network", "resolve", "unreachable", "dns")):
         return "the search service could not be reached (is the internet on?)"
     if any(w in text for w in ("401", "403", "unauthorized", "invalid api key", "forbidden")):
-        return "the Tavily API key was refused (check TAVILY_API_KEY in .env)"
+        return "the web search key was refused (check it in SETTINGS > Model & keys)"
     if "429" in text or "rate limit" in text or "usage limit" in text:
         return "the search limit was reached for now"
     return "the search service returned an error"
@@ -36,7 +36,7 @@ def web_search(query: str):
 
     if not api_key:
         raise RuntimeError(
-            "web search is not set up: add TAVILY_API_KEY to the .env file."
+            "web search is not set up: add a web search key in SETTINGS > Model & keys."
         )
 
     if not isinstance(query, str) or not query.strip():

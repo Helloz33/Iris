@@ -131,6 +131,7 @@ Settings.save({"quiet_on": False}); S.session.check_quiet()
 # Through the WebSocket: the tab loads settings and saves them; the key never comes back.
 from fastapi.testclient import TestClient
 S.session.greeted = True
+S.warm_model = lambda *a: None             # the tests never load the real model
 with TestClient(S.app) as c:
     with c.websocket_connect("/ws", headers={"origin": f"http://127.0.0.1:{S.PORT}"}) as ws:
         assert ws.receive_json()["type"] == "snapshot"

@@ -202,7 +202,7 @@ TOOLS = [
             "name": "get_time",
             "description": (
                 "Get the current date and time. The user's local time is "
-                "already in your instructions, so only use this for a time "
+                "given with each message, so only use this for a time "
                 "in a DIFFERENT place, with an IANA time zone name such as "
                 "'America/Los_Angeles' or 'Asia/Tokyo'."
             ),
@@ -251,10 +251,10 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "title": {"type": "string"},
-                    "start": {"type": "string", "description": "e.g. 15:00 or 3 pm"},
-                    "end": {"type": "string", "description": "e.g. 16:30 or 4:30 pm"},
+                    "start": {"type": "string",},
+                    "end": {"type": "string",},
                     "duration_minutes": {"type": "integer", "description": "Use instead of end, e.g. 60 for an hour."},
-                    "date": {"type": "string", "description": "YYYY-MM-DD, today, tomorrow or a weekday. Default today."},
+                    "date": {"type": "string",},
                     "repeat_days": {"type": "string"},
                     "kind": {"type": "string", "enum": ["flexible", "fixed"]},
                     "until": {"type": "string", "description": "Last day of a repeating event."},
@@ -304,7 +304,7 @@ TOOLS = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "start_date": {"type": "string", "description": "YYYY-MM-DD, today, tomorrow or a weekday."},
+                    "start_date": {"type": "string",},
                     "end_date": {"type": "string", "description": "Last day, if more than one."},
                     "what": {"type": "string", "description": "e.g. 'homework;physics'. Empty = everything flexible."},
                 },
@@ -363,7 +363,7 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "text": {"type": "string", "description": "What to remember, e.g. bring my charger."},
-                    "date": {"type": "string", "description": "today, tomorrow, a weekday or YYYY-MM-DD. Optional."},
+                    "date": {"type": "string",},
                     "time": {"type": "string", "description": "e.g. 7 pm. Optional."},
                 },
                 "required": ["text"],
@@ -498,7 +498,7 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "minutes": {"type": "integer"},
-                    "date": {"type": "string", "description": "YYYY-MM-DD, today, tomorrow or a weekday. Default today."},
+                    "date": {"type": "string",},
                 },
                 "required": ["minutes"],
             },
@@ -583,7 +583,7 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "title": {"type": "string"},
-                    "due": {"type": "string", "description": "YYYY-MM-DD, today, tomorrow or a weekday."},
+                    "due": {"type": "string",},
                     "hours": {"type": "number", "description": "Estimated total hours (1.5 = 90 minutes)."},
                     "minutes": {"type": "integer", "description": "Extra minutes, or the estimate in minutes."},
                     "importance": {"type": "string", "enum": ["high", "normal", "low"],

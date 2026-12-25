@@ -17,7 +17,7 @@ import Config
 import Llm
 import Memory
 import QuickPaths
-from Personality import build_system_prompt, search_announcement
+from Personality import build_system_prompt, search_announcement, with_context
 from QuickPaths import phrase as _phrase
 from QuickPaths import quick_reply
 from ToolSchemas import FUNCTIONS, TOOLS
@@ -58,6 +58,53 @@ def _announce(text: str) -> None:
             pass
 
 
+# --- Speaking while the answer is still being written ---------------------
+# The app registers a handler that gets each finished sentence at once. With no handler (terminal use, quiet
+# mode) nothing is sent early. run_turn() still returns the whole reply.
+_early = threading.local()       # per thread: a stopped turn that is still ending can't touch the next turn's
+
+
+def set_sentence_handler(handler) -> None:
+    """For turns run in this thread: handler(sentence, first) -> None. first: this sentence starts a new answer."""
+    _early.handler = handler
+
+
+_SENTENCE_END = re.compile(r"[.!?][\"')\u201d\u2019]?(?=\s)")
+_NOT_AN_END = re.compile(r"(?:\b(?:mr|mrs|ms|dr|st|vs|etc|no|approx|[a-z])|\b[a-z]\.[a-z]|\b\d+)\.$", re.I)
+_MIN_SENTENCE = 12          # shorter ones ("Sure.") wait for the next sentence
+
+
+class _EarlySentences:
+    """Collects the model's text and passes on each finished sentence, unless the answer looks like one that
+    _run_loop() will replace (a promised search, a schedule change that was only claimed, a tool call as text)."""
+
+    def __init__(self, handler, user_text: str, may_claim: bool, searched: bool = False) -> None:
+        self.handler, self.user_text, self.may_claim = handler, user_text, may_claim
+        self.searched = searched            # after a real search, "no current price in the results" may be true
+        self.text, self.sent, self.held = "", 0, False
+
+    def __call__(self, piece: str) -> None:
+        _check_cancelled()                  # stopped by the user: also stops the model
+        self.text += piece
+        if self.held:
+            return
+        if self.text.lstrip()[:1] in ("{", "[", "`", "<") or "```" in self.text:
+            self.held = True
+            return
+        for match in _SENTENCE_END.finditer(self.text, self.sent):
+            end, sentence = match.end(), self.text[self.sent:match.end()]
+            if len(sentence.strip()) < _MIN_SENTENCE or _NOT_AN_END.search(sentence):
+                continue
+            if sentence.count("**") % 2 or sentence.count("*") % 2 or sentence.count("`") % 2:
+                continue                    # **bold** that goes on into the next sentence
+            so_far = self.text[:end].strip()
+            if _promises_search(so_far) or not self.searched and _denies_search(so_far) or not self.may_claim and _claims_schedule_change(so_far, self.user_text):
+                self.held = True
+                return
+            first, self.sent = self.sent == 0, end
+            self.handler(tidy_reply(sentence.strip()), first)
+
+
 # Small models sometimes SAY they are searching instead of calling the tool.
 _PROMISE_RE = re.compile(
     r"\b(searching|search the web|search for|look(ing)? (it |that |this )?up|"
@@ -91,6 +138,21 @@ def _claims_schedule_change(content: str, user_text: str = "") -> bool:
 
 def _promises_search(content: str) -> bool:
     return bool(content) and len(content) < 300 and bool(_PROMISE_RE.search(content))
+
+
+# "I cannot access live market data": not true, web_search can.
+_LIVE = r"(?:live|real[- ]?time|up[- ]to[- ]date|current|latest|stock|market|internet|web|online|news)"
+_DENIAL_RE = re.compile(
+    r"\b(?:can(?:'|\u2019)?t|cannot|can not|unable to|not able to|don(?:'|\u2019)?t have|do not have|no)\b"
+    r"(?:\s+(?:access|browse|check|look up|get|fetch|see|provide|retrieve|search|have|to|any|the|a|on|direct|ability))*"
+    rf"\s+{_LIVE}\b[^.?!]{{0,40}}?\b(?:data|prices?|quotes?|information|info|internet|web|news|scores?|results|feeds?|access)\b"
+    r"|\b(?:can(?:'|\u2019)?t|cannot|unable to|not able to)\s+(?:access|browse|search|use)\s+(?:the\s+)?(?:internet|web)\b",
+    re.IGNORECASE,
+)
+
+
+def _denies_search(content: str) -> bool:
+    return bool(content) and len(content) < 400 and bool(_DENIAL_RE.search(content))
 
 
 def _make_call(name: str, arguments: dict):
@@ -139,6 +201,8 @@ _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
 
 def tidy_reply(text: str) -> str:
     """Replies are spoken: remove markdown the model slipped in (**bold**, ### headings, bullets, emoji)."""
+    if isinstance(text, str):                         # "Iris: Hello." -> "Hello." (copied from the examples)
+        text = re.sub(rf"^\s*(?:\*\*)?{re.escape(Config.NAME)}(?:\*\*)?\s*:(?:\*\*)?\s*", "", text, flags=re.I)
     if not isinstance(text, str) or not re.search(r"[*#`_]|^\s*[-•]\s", text, re.M) and not _EMOJI.search(text):
         return text
     if "```" in text:
@@ -209,24 +273,73 @@ def _run_turn(user_text: str) -> str:
     except Exception:
         profile, memories = "", []
 
+    # Memories and screen notes the model already got earlier in this conversation aren't sent again.
+    earlier = Memory.history.messages(as_sent=True)
+    seen = "\n".join(m["content"] for m in earlier)
+    sent = with_context(user_text, now_line(), [m for m in memories if m not in seen],
+                        [n for n in notes if n not in seen])
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
-            "content": build_system_prompt(SANDBOX, profile, memories, now_line(),
-                                          Memory.history.screen_notes()),
+            "content": build_system_prompt(SANDBOX, profile),
         },
-        *Memory.history.messages(),
+        *earlier,
         {
             "role": "user",
-            "content": user_text,
+            "content": sent,
         },
     ]
 
     reply = tidy_reply(_run_loop(messages, user_text))
     _check_cancelled()
-    Memory.history.add_turn(user_text, reply, screen.take_notes())
+    Memory.history.add_turn(user_text, reply, screen.take_notes(), sent)
     return reply
 
+
+
+def warm_up() -> None:
+    """Load the model and let it read the fixed part of the prompt now, so the first answer doesn't wait for it."""
+    try:
+        profile, _ = Memory.context_for("hello")
+    except Exception:
+        profile = ""
+    Llm.chat(Config.MODEL, [{"role": "system", "content": build_system_prompt(SANDBOX, profile)},
+                            {"role": "user", "content": "hello"}], TOOLS, options={"num_predict": 1})
+
+
+# Less random than the model's own defaults (temperature 1, presence penalty 1.5), which made it say "done"
+# without calling the tool.
+CHAT_OPTIONS = {"temperature": 0.4, "presence_penalty": 0.0}
+CHARS_PER_TOKEN = 3.3        # on the safe side: measured 3.6 for the instructions and tools
+REPLY_TOKENS = 1000          # kept free for the answer
+
+
+def _size(message) -> int:
+    content = message.get("content") if isinstance(message, dict) else message.content
+    return len(content or "")
+
+
+def fit(messages: list) -> None:
+    """Keep the request inside the model's context. Ollama would otherwise cut the START off, which is where
+    the instructions and tools are. Old conversation goes first, then the longest tool results are shortened."""
+    room = int((Config.MODEL_CONTEXT - REPLY_TOKENS) * CHARS_PER_TOKEN) - len(json.dumps(TOOLS))
+
+    def role(m):
+        return m.get("role") if isinstance(m, dict) else m.role
+
+    def over() -> int:
+        return sum(_size(m) for m in messages) - room
+
+    while over() > 0 and len(messages) > 3 and role(messages[1]) == "user" and role(messages[2]) == "assistant" \
+            and any(role(m) == "user" for m in messages[3:]):
+        del messages[1:3]
+    while over() > 0:
+        tools = [m for m in messages if role(m) == "tool" and _size(m) > 600]
+        if not tools:
+            return
+        longest = max(tools, key=_size)
+        keep = max(500, _size(longest) - over() - 40)
+        longest["content"] = longest["content"][:keep] + "\n...[cut: too long]"
 
 
 def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
@@ -240,7 +353,15 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
 
     while calls_used < MAX_TOOL_CALLS:
         _check_cancelled()
-        response = Llm.chat(Config.MODEL, messages, TOOLS)
+        fit(messages)
+        handler = getattr(_early, "handler", None)
+        if handler is not None:
+            response = Llm.chat_stream(Config.MODEL, messages, TOOLS,
+                                       _EarlySentences(handler, user_text, sched_called or sched_nudged,
+                                                       web_called),
+                                       options=CHAT_OPTIONS)
+        else:
+            response = Llm.chat(Config.MODEL, messages, TOOLS, options=CHAT_OPTIONS)
         _check_cancelled()
 
         message = response.message
@@ -251,13 +372,13 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
             calls = _calls_from_content(content)
 
             if not calls:
-                # The model announced a search but never called the tool.
+                # The model announced a search but never called the tool, or said it can't look things up.
                 # Run the search for it instead of ending the turn.
                 if (
                     user_text
                     and not web_called
                     and not search_forced
-                    and _promises_search(content)
+                    and (_promises_search(content) or _denies_search(content))
                 ):
                     search_forced = True
                     calls = [_make_call("web_search", {"query": user_text})]

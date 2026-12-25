@@ -8,6 +8,9 @@ from dotenv import load_dotenv
 
 load_dotenv()  # reads .env in the current directory, if present
 
+# This version. Updates.py compares it with the newest release. x.y.z, or x.y.z-testN for a test build.
+VERSION = "1.0.0-test4"
+
 NAME = "Iris"                 # the assistant's name: used in the persona, the UI, notifications and the wake phrase
 USER_ADDRESS = "sir"          # how the assistant addresses you; "" to never address you
 # The voice: the first one installed on this computer is used (macOS: `say -v '?'` lists them;
@@ -21,6 +24,9 @@ AUTO_LISTEN_ON_START = True   # greet when the window opens, then go straight to
 # How long the model stays loaded after its last answer. Loaded = fast answers but ~6 GB of memory in use;
 # freed = memory back for other apps, but the next answer waits a few seconds while it loads. -1 = never free it.
 MODEL_IDLE_MINUTES = 5        # Ollama's own default
+# How much text (in tokens, ~3.5 letters each) the model can see at once: instructions + tools + conversation.
+# Ollama's own default (4096) is too small for Iris: it silently cut off most of the instructions.
+MODEL_CONTEXT = 12288
 
 # Canvas (Tools/canvas.py): checked once a day from this hour on, while Iris is open (and whenever you ask).
 CANVAS_CHECK_HOUR = 7

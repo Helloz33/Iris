@@ -23,6 +23,12 @@ def run_script(argv: list[str]) -> None:
     runpy.run_path(argv[0], run_name="__main__")
 
 
+if __name__ == "__main__":
+    # In the installed app, Python's own helper processes start Iris's program again. This lets them do their job
+    # and stop here, instead of opening a second Iris. (Does nothing when run from the source.)
+    import multiprocessing
+    multiprocessing.freeze_support()
+
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "--run-python":
     run_script(sys.argv[2:])          # before Iris's own (slow) imports
     sys.exit(0)
@@ -45,6 +51,7 @@ import paths
 URL = f"http://127.0.0.1:{server.PORT}"
 FULLSCREEN = False   # set True for a wallpaper-style full-screen window
 WINDOW_MODES = ("native", "app", "browser")
+VANISHED_SECONDS = 3   # a native window that closes sooner than this never really opened
 
 # Chromium browsers that can open an app window, in order of preference
 _MAC_BROWSERS = ["Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"]
@@ -78,14 +85,12 @@ def bring_to_front() -> None:
 
 
 def window_mode(argv: list[str] | None = None) -> str:
-    """--native / --app / --browser on the command line win; otherwise IRIS_WINDOW from .env. The installed app
-    starts with the Chrome window, because the native one doesn't work on macOS 27.2.1."""
+    """--native / --app / --browser on the command line win; otherwise IRIS_WINDOW from .env."""
     for arg in (sys.argv[1:] if argv is None else argv):
         if arg.lstrip("-") in WINDOW_MODES:
             return arg.lstrip("-")
-    default = "app" if getattr(sys, "frozen", False) else "native"
-    mode = (os.getenv("IRIS_WINDOW") or default).strip().lower()
-    return mode if mode in WINDOW_MODES else default
+    mode = (os.getenv("IRIS_WINDOW") or "native").strip().lower()
+    return mode if mode in WINDOW_MODES else "native"
 
 
 def find_app_browser() -> str:
@@ -127,7 +132,9 @@ def app_window_command(exe: str) -> list[str]:
 
 
 def open_native() -> bool:
-    """pywebview's own window. Blocks until it is closed. False if pywebview fails to start."""
+    """pywebview's own window (with Iris's icon in the Dock). Blocks until it is closed. False if pywebview fails
+    to start, or its window vanishes at once (it did on macOS 27.2.1 with older libraries)."""
+    started = time.monotonic()
     try:
         import webview  # pip install pywebview
 
@@ -136,6 +143,9 @@ def open_native() -> bool:
             fullscreen=FULLSCREEN, background_color="#05070b",
         )
         webview.start(bring_to_front)   # blocks until the window is closed
+        if time.monotonic() - started < VANISHED_SECONDS:
+            print("The native window closed right away.")
+            return False
         return True
     except Exception as exc:
         print(f"Native window unavailable ({exc}).")

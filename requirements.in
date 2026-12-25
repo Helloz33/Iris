@@ -1,0 +1,21 @@
+# What Iris uses. People install the locked list, requirements.txt, made from this file with:
+#   uv pip compile requirements.in --universal --python-version 3.13 --no-annotate -o requirements.txt
+# After changing or updating it: run all the tests before committing.
+# (macOS: PyAudio needs PortAudio first:  brew install portaudio)
+ollama>=0.5.0
+tavily-python
+python-dotenv
+SpeechRecognition
+pyaudio
+pyttsx3
+fastapi
+uvicorn[standard]
+pywebview
+numpy
+psutil
+# Hearing on this computer (Whisper), and the wake word script (Wake.py)
+faster-whisper
+# Lets Python use this computer's own trusted certificates (needed on school networks that check https)
+truststore
+# Keys go in Keychain (macOS) / Credential Manager (Windows)
+keyring

@@ -95,6 +95,11 @@ def check_embeddings() -> dict:
                    f"Run: ollama pull {model}")
 
 
+def _mic_app() -> str:
+    """The name to look for in the Microphone privacy list."""
+    return "Iris" if getattr(sys, "frozen", False) else "Terminal (or VS Code)"
+
+
 def check_microphone(mic_busy: bool = False) -> dict:
     if mic_busy:
         return _result("mic", "Microphone", "ok", "In use right now (listening), so it is working.")
@@ -117,8 +122,8 @@ def check_microphone(mic_busy: bool = False) -> dict:
             stream.close()
     except Exception as exc:
         return _result("mic", "Microphone", "fail", f"No working microphone ({_one_line(exc)}).",
-                       "Plug in or select a microphone, and allow microphone access for the app that starts "
-                       "this one (Terminal or VS Code) in System Settings > Privacy & Security > Microphone.")
+                       f"Plug in or select a microphone, and allow microphone access for {_mic_app()} in System "
+                       "Settings > Privacy & Security > Microphone.")
     finally:
         if audio is not None:
             try:
@@ -128,7 +133,7 @@ def check_microphone(mic_busy: bool = False) -> dict:
     if not any(data):
         return _result("mic", "Microphone", "warn", f"{name} is giving pure silence.",
                        "That usually means microphone access is switched off: System Settings > Privacy & "
-                       "Security > Microphone, allow Terminal (or VS Code), then restart the app.")
+                       f"Security > Microphone, allow {_mic_app()}, then restart the app.")
     return _result("mic", "Microphone", "ok", f"{name} is working.")
 
 

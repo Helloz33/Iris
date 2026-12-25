@@ -110,4 +110,10 @@ assert stt.listen() == ""
 import Config
 assert stt._prompt().startswith(Config.NAME + ".")
 
+# A clipped "What's" comes out as "That's".
+for heard, meant in (("That's the current stock price of Nvidia.", "What's the current stock price of Nvidia?"),
+                     ("That's the weather tomorrow", "What's the weather tomorrow?"),
+                     ("That's the wrong day.", "That's the wrong day."), ("That's great, thanks.", "That's great, thanks."),
+                     ("That's the time I leave. Move it to 5.", "That's the time I leave. Move it to 5.")):
+    assert stt.tidy(heard) == meant, stt.tidy(heard)
 print("PASS hearing")

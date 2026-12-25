@@ -25,7 +25,7 @@ MAX_FULL_TURNS = 120  # the transcript kept for the summary
 class History:
     def __init__(self, max_turns: int = MAX_TURNS) -> None:
         self.max_turns = max_turns
-        self._turns: list[tuple[str, str, str]] = []
+        self._turns: list[tuple[str, str, str, str]] = []      # user, reply, screen notes, what the model was sent
         self._full: list[tuple[str, str]] = []
         self.started: float | None = None
         self.last: float = 0.0
@@ -44,31 +44,37 @@ class History:
             except Exception:
                 pass
 
-    def add_turn(self, user_text: str, reply: str, notes: str = "") -> None:
+    def add_turn(self, user_text: str, reply: str, notes: str = "", sent: str = "") -> None:
+        """sent: the user's message as the model got it, with its background. The window repeats it exactly:
+        then the model doesn't have to read the conversation again (never on disk, like the notes)."""
         turn = (user_text[:MAX_CHARS], reply[:MAX_CHARS])
         with self._lock:
             now = time.time()
             self.started = self.started or now
             self.last = now
-            self._turns.append(turn + ((notes or "")[:MAX_CHARS],))
-            self._turns = self._turns[-self.max_turns:]
+            self._turns.append(turn + ((notes or "")[:MAX_CHARS], sent))
+            if len(self._turns) > self.max_turns:
+                # Drop several old turns at once: the model re-reads the conversation whenever its start
+                # changes, so dropping one turn every time would make every reply slow.
+                self._turns = self._turns[-max(1, self.max_turns * 6 // 10):]
             self._full.append(turn)
             self._full = self._full[-MAX_FULL_TURNS:]
             data = self._dump()
         self._changed(data)
 
-    def messages(self) -> list[dict]:
+    def messages(self, as_sent: bool = False) -> list[dict]:
+        """The window. as_sent: the user's messages with their background, exactly as the model read them."""
         with self._lock:
             out: list[dict] = []
-            for user_text, reply, _notes in self._turns:
-                out.append({"role": "user", "content": user_text})
+            for user_text, reply, _notes, sent in self._turns:
+                out.append({"role": "user", "content": (as_sent and sent) or user_text})
                 out.append({"role": "assistant", "content": reply})
             return out
 
     def screen_notes(self) -> list[str]:
         """Notes from screen looks still in the window, oldest first (for the system prompt)."""
         with self._lock:
-            return [notes for _u, _r, notes in self._turns if notes]
+            return [notes for _u, _r, notes, _s in self._turns if notes]
 
     def snapshot(self) -> list[tuple[str, str]]:
         """The whole session so far (not just the model's window)."""

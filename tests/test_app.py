@@ -11,6 +11,7 @@ import Server as S
 from fastapi.testclient import TestClient
 
 S.session.greeted = True
+S.warm_model = lambda *a: None             # the tests never load the real model
 with TestClient(S.app) as c:
     html = c.get("/").text
     assert "__NAME" not in html and f"<title>{Config.NAME}</title>" in html and 'rel="icon" type="image/svg+xml"' in html and Config.NAME.upper() + " //" in html

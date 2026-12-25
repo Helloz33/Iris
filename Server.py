@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import uuid
+import webbrowser
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,7 @@ import Diagnostics
 import Memory
 import Config
 import Settings
+import Updates
 from Personality import greeting
 import paths
 from Schedule import notes as notes_tools
@@ -41,7 +43,7 @@ except ImportError:
 Config.load_saved()                # what was changed in the SETTINGS tab
 
 PORT = 8765
-ITERATION = "V0.9.4"
+ITERATION = Updates.label()        # from Config.VERSION
 ROOT = Path(__file__).resolve().parent
 UI_FILE = ROOT / "ui" / "index.html"
 EXIT_WORDS = {"exit", "quit", "bye"}
@@ -360,7 +362,7 @@ _SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home
                   "screen_on": "screen awareness", "model_idle_minutes": "free model memory",
                   "canvas_url": "Canvas address", "canvas_token": "Canvas token",
                   "hearing": "hearing", "whisper_model": "hearing model", "school": "school times",
-                  "setup_done": "setup"}
+                  "setup_done": "setup", "update_check": "check for updates"}
 
 
 def save_settings(changes: dict) -> None:
@@ -375,6 +377,8 @@ def save_settings(changes: dict) -> None:
     session.check_quiet()
     if {"hearing", "whisper_model"} & set(changes):
         threading.Thread(target=warm_hearing, daemon=True).start()
+    if {"model", "name", "address", "setup_done"} & set(changes):       # another model, or other instructions
+        threading.Thread(target=warm_model, daemon=True).start()
     if "school" in changes:
         hub.emit(schedule_view())
     if changes.get("setup_done") and Config.AUTO_LISTEN_ON_START and not session.greeted:
@@ -424,6 +428,91 @@ def free_model() -> None:
               "notes": ["Freed. The next answer takes a few seconds longer while the model loads."] if ok else []})
     if ok:
         hub.add_log("free_model", "RUN", Config.MODEL, "ok")
+
+
+# --- updates (Updates.py) ---------------------------------------------------------------------------
+_update = {"phase": "none", "text": "", "info": None, "percent": 0}
+
+
+def update_view() -> dict:
+    info = _update["info"]
+    return {"type": "update", "phase": _update["phase"], "text": _update["text"], "percent": _update["percent"],
+            "current": ITERATION, "version": Updates.label(info["version"]) if info else "",
+            "notes": info["notes"] if info else "", "cannot": Updates.cannot_install(info) if info else ""}
+
+
+def set_update(phase: str, text: str = "", percent: int = 0) -> None:
+    _update.update(phase=phase, text=text, percent=percent)
+    hub.emit(update_view())
+
+
+def check_updates(asked: bool = False) -> None:
+    """Look for a newer version. By itself (asked=False) it only speaks up, silently, when there is one."""
+    if _update["phase"] in ("checking", "downloading", "installing"):
+        return
+    before = _update["info"]
+    if asked:
+        set_update("checking", "Checking GitHub...")
+    try:
+        info = Updates.check()
+    except Updates.UpdateError as exc:
+        if asked:
+            set_update("available" if before else "error", str(exc))
+        return
+    if not asked and info == before:
+        return                               # no news: leave what the card says (perhaps an error being read)
+    _update["info"] = info
+    if info:
+        set_update("available")
+        if not before or before["version"] != info["version"]:
+            hub.toast(f"{Updates.label(info['version'])} is out. You can update in SETTINGS.")
+            hub.add_log("update", "WEB", f"{Updates.label(info['version'])} is out", "ok")
+    else:
+        set_update("none", "You have the newest version." if asked else "")
+
+
+def install_update() -> None:
+    """The UPDATE NOW button: get the new version, then close so the helper can swap it in and open it again."""
+    info = _update["info"]
+    if not info or _update["phase"] in ("downloading", "installing"):
+        return
+    try:
+        Updates.install(info, lambda phase, percent: set_update(phase, percent=percent))
+    except Updates.UpdateError as exc:
+        set_update("available", str(exc))
+        hub.add_log("update", "WEB", Updates.label(info["version"]), "error")
+        return
+    hub.add_log("update", "WEB", Updates.label(info["version"]), "ok")
+    set_update("installing", "Closing now. Iris opens again by herself in a moment.", 100)
+    session.stop()
+    close_app()
+
+
+def close_app() -> None:
+    if len(Memory.history):
+        hub.toast("Saving this conversation to memory...")
+        session.save_memory("app closed", wait=True)   # anything unfinished is redone next start
+    os._exit(0)
+
+
+_warming = threading.Lock()
+
+
+def warm_model(only_if_unloaded: bool = False) -> None:
+    """Load the model and let it read its instructions in the background, so the first answer is quick too."""
+    import Llm
+    if Settings.needs_setup() or not _warming.acquire(blocking=False):
+        return
+    try:
+        if only_if_unloaded and Llm.is_loaded():
+            return
+        started = time.time()
+        Agent.warm_up()
+        hub.add_log("warm_model", "RUN", f"{Config.MODEL} ready in {time.time() - started:.0f} s", "ok")
+    except Exception as exc:
+        print(f"[warm] {exc}")           # Ollama isn't running, or the model isn't there: said when it's needed
+    finally:
+        _warming.release()
 
 
 def warm_hearing() -> None:
@@ -480,6 +569,73 @@ def confirm(action: str, path: str, detail: str) -> bool:
     return box["ok"]
 
 
+MAX_SPOKEN = 1200          # characters of one reply that are read aloud
+
+
+class Speaker:
+    """Says the sentences of one reply in order, in its own thread, while the model is still writing the rest."""
+
+    def __init__(self, say, wanted) -> None:
+        self.say, self.wanted = say, wanted          # say(text) blocks; wanted() is False once the turn was stopped
+        self.cond = threading.Condition()
+        self.queue: list[str] = []
+        self.busy = self.closed = False
+        self.used = 0
+        self.thread: threading.Thread | None = None
+
+    def add(self, text: str) -> None:
+        with self.cond:
+            text = text[:max(0, MAX_SPOKEN - self.used)]
+            if not text or self.closed:
+                return
+            self.used += len(text)
+            self.queue.append(text)
+            if self.thread is None:
+                self.thread = threading.Thread(target=self._run, daemon=True)
+                self.thread.start()
+            self.cond.notify_all()
+
+    def _run(self) -> None:
+        while True:
+            with self.cond:
+                self.busy = False
+                self.cond.notify_all()
+                while not self.queue and not self.closed:
+                    self.cond.wait()
+                if not self.queue or not self.wanted():
+                    self.queue.clear()
+                    self.closed = True
+                    self.cond.notify_all()
+                    return
+                text, self.queue, self.busy = " ".join(self.queue), [], True     # all that is ready, in one go
+            try:
+                self.say(text)
+            except Exception as exc:
+                print(f"[speech] {exc}")
+
+    def wait(self) -> None:
+        """Until everything added so far was said."""
+        with self.cond:
+            while self.queue or self.busy:
+                self.cond.wait()
+
+    def finish(self) -> None:
+        """Nothing more comes: wait until the rest was said."""
+        with self.cond:
+            self.closed = True
+            self.cond.notify_all()
+        if self.thread:
+            self.thread.join()
+
+
+def left_to_say(reply: str, said: list[str]) -> str:
+    """The part of the reply that wasn't spoken yet. All of it if the final reply is a different one."""
+    if not said:
+        return reply
+    whole, spoken = " ".join(reply.split()), " ".join(" ".join(said).split())
+    return whole[len(spoken):].strip() if whole.startswith(spoken) else reply
+
+
 class Session:
     """Runs the listen -> think -> speak loop in background threads."""
 
@@ -487,6 +643,7 @@ class Session:
         self.sid = 0
         self.lock = threading.Lock()
         self.say_proc: subprocess.Popen | None = None
+        self.speaker: Speaker | None = None       # says the reply of the turn that is running
         self.greeted = False
         self.reminder_lines: list[str] = []
         self.was_quiet = Settings.quiet_now()[0]
@@ -515,6 +672,8 @@ class Session:
                 hub.emit({"type": "reply", "text": greeting_text, "latency_ms": hub.latency_ms})
             return
         sid = self._new_sid()
+        # The model may have been unloaded while idle: get it ready while the user starts talking.
+        threading.Thread(target=warm_model, args=(True,), daemon=True).start()
         threading.Thread(
             target=self._voice_loop, args=(sid, greeting_text), daemon=True
         ).start()
@@ -620,6 +779,17 @@ class Session:
         if hub.state == "idle":
             self.say_reminders()
 
+    def watch_updates(self) -> None:
+        """At start and once a day, unless it's switched off in SETTINGS."""
+        time.sleep(15)                       # after the busy first seconds
+        while True:
+            try:
+                if Settings.current()["update_check"] and Updates.public_key():
+                    check_updates()
+            except Exception as exc:
+                print(f"[update] {exc}")
+            time.sleep(Updates.CHECK_HOURS * 3600)
+
     def check_quiet(self) -> None:
         """Quiet mode just began or ended (the switch, or quiet hours starting/ending): act on it once."""
         quiet, why, until = Settings.quiet_now()
@@ -719,6 +889,8 @@ class Session:
         """Speak a short status line (e.g. "Searching for...") mid-turn."""
         if Settings.quiet_now()[0]:
             return
+        if self.speaker:
+            self.speaker.wait()              # don't talk over a sentence that is still being spoken
         hub.set_state("speaking")
         self._speak(text)
         hub.set_state("thinking")
@@ -765,20 +937,45 @@ class Session:
     def _turn(self, text: str, sid: int) -> bool:
         hub.set_state("thinking")
         started = time.time()
+        said: list[str] = []                 # sentences already given to the voice while the model still writes
+        speaker = self.speaker = Speaker(lambda t: self._speak(t), lambda: sid == self.sid)
+
+        def early(sentence: str, first: bool) -> None:
+            if sid != self.sid or Settings.quiet_now()[0]:
+                return
+            if first:
+                said.clear()
+            if not said:
+                hub.latency_ms = int((time.time() - started) * 1000)
+            said.append(sentence)
+            hub.set_state("speaking")
+            hub.emit({"type": "reply", "text": " ".join(said), "latency_ms": hub.latency_ms})
+            speaker.add(sentence)
+
+        Agent.set_sentence_handler(early)
         try:
             reply = Agent.run_turn(text)
         except Exception as exc:
+            speaker.finish()
             hub.toast(f"Agent error: {exc}")
             return sid == self.sid
+        finally:
+            Agent.set_sentence_handler(None)
         if sid != self.sid:
+            speaker.finish()
             return False
-        hub.latency_ms = int((time.time() - started) * 1000)
+        rest = left_to_say(reply, said)
+        if not said:
+            hub.latency_ms = int((time.time() - started) * 1000)
         hub.emit({"type": "reply", "text": reply, "latency_ms": hub.latency_ms})
         if Settings.quiet_now()[0]:
+            speaker.finish()
             hub.add_log("text_to_speech", "VOICE", "reply shown, not spoken (quiet mode)", "quiet")
             return sid == self.sid
         hub.set_state("speaking")
-        self._speak(reply)
+        if rest:
+            speaker.add(rest)
+        speaker.finish()
         hub.add_log("text_to_speech", "VOICE", "reply spoken", "ok")
         return sid == self.sid
 
@@ -815,6 +1012,8 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=session.watch_tasks, daemon=True, name="task-watch").start()
     threading.Thread(target=session.watch_daily, daemon=True, name="daily-watch").start()
     threading.Thread(target=warm_hearing, daemon=True, name="hearing-warm").start()
+    threading.Thread(target=warm_model, daemon=True, name="model-warm").start()
+    threading.Thread(target=session.watch_updates, daemon=True, name="update-watch").start()
     threading.Thread(target=session.watch_pulse, daemon=True, name="pulse").start()
     yield
     session.save_memory("app closed", wait=True)
@@ -881,20 +1080,19 @@ def handle(msg: dict) -> None:
         threading.Thread(target=setup_info, daemon=True).start()
     elif kind == "pull_model":
         threading.Thread(target=pull_model, args=(str(msg.get("model", "")),), daemon=True).start()
+    elif kind == "check_updates":
+        threading.Thread(target=check_updates, args=(True,), daemon=True).start()
+    elif kind == "install_update":
+        threading.Thread(target=install_update, daemon=True).start()
+    elif kind == "open_release_page":
+        webbrowser.open(Updates.PAGE)
     elif kind == "free_model":
         threading.Thread(target=free_model, daemon=True).start()
     elif kind == "preview_voice":
         threading.Thread(target=preview_voice, args=(str(msg.get("voice", "")),), daemon=True).start()
     elif kind == "quit":
         session.stop()
-
-        def finish():
-            if len(Memory.history):
-                hub.toast("Saving this conversation to memory...")
-                session.save_memory("app closed", wait=True)   # anything unfinished is redone next start
-            os._exit(0)
-
-        threading.Thread(target=finish, daemon=True).start()
+        threading.Thread(target=close_app, daemon=True).start()
 
 
 @app.websocket("/ws")
@@ -906,6 +1104,11 @@ async def ws_endpoint(ws: WebSocket):
     hub.clients.add(ws)
     await ws.send_json(hub.snapshot())
     await ws.send_json(pulse())
+    updated = Updates.mark_started()               # after an update: tell the helper it worked
+    await ws.send_json(update_view())
+    if updated:
+        await ws.send_json({"type": "toast", "text": updated, "long": True})
+        hub.add_log("update", "RUN", updated, "ok")
     # First window of this run: greet, then go straight to listening (after the first-start setup, if it shows).
     if Config.AUTO_LISTEN_ON_START and not session.greeted and not Settings.needs_setup():
         session.greeted = True

@@ -45,6 +45,7 @@ DEFAULTS = {
     "whisper_model": "base.en",        # tiny.en / base.en / small.en (bigger = more accurate, more memory)
     "canvas_url": "",                  # the school's Canvas site, https://<school>.instructure.com (Tools/canvas.py)
     "canvas_token": "",                # a Canvas personal access token: read-only use, never sent back to the UI
+    "update_check": True,              # look for a newer Iris on GitHub at start and once a day (Updates.py)
     "setup_done": False,               # the first-start setup (Setup.py, the wizard in the UI) was finished or skipped
 }
 # Not stored in settings.json but saved through the same SAVE buttons: school times live in the schedule.
@@ -206,7 +207,7 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
                     notes.append("The home town could not be checked right now (no internet?), so it was saved as typed.")
                 else:
                     notes.append(f"Home town found: {spot['name']}, {spot['region']}.".replace(", .", "."))
-        elif key in ("auto_listen", "quiet_on", "screen_on", "setup_done"):
+        elif key in ("auto_listen", "quiet_on", "screen_on", "setup_done", "update_check"):
             if not isinstance(value, bool):
                 return {}, f"{key} must be on or off.", []
         elif key == "voice":

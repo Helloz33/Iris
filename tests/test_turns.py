@@ -37,7 +37,7 @@ inside, release, ran = threading.Event(), threading.Event(), []
 
 
 def slow_model(model, messages, tools=None, options=None):
-    if messages[-1]["content"] == "first":
+    if messages[-1]["content"].endswith("first"):
         inside.set()
         release.wait(5)                           # still "thinking" when the user stops it
         call = SimpleNamespace(function=SimpleNamespace(name="create_file", arguments={"path": "x.txt", "content": "x"}))

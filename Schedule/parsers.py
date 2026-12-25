@@ -73,6 +73,9 @@ def parse_add_request(text: str, previous: str = "") -> dict | None:
     used when the intent and the details were said in separate sentences."""
     if is_removal(text):
         return None
+    # A request that was already complete was handled: what follows it is something new, not its second half.
+    if previous and parse_add_request(previous):
+        previous = ""
     for raw in (text, f"{previous} {text}".strip() if previous else ""):
         if not raw:
             continue

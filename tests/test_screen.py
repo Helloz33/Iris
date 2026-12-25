@@ -69,10 +69,10 @@ real_look = ToolSchemas.FUNCTIONS["look_at_screen"]
 ToolSchemas.FUNCTIONS["look_at_screen"] = screen.look_at_screen
 assert Agent.run_turn("what's on my screen?") == "Your class calendar is open."
 assert Memory.history.screen_notes() == ["Bio quiz Fri Dec 4 ; Essay due Dec 7"]
-from Personality import build_system_prompt
-prompt = build_system_prompt("/sandbox", "", [], "", Memory.history.screen_notes())
+from Personality import with_context
+prompt = with_context("and the quiz?", "", [], Memory.history.screen_notes())
 assert "- Bio quiz Fri Dec 4" in prompt and "never instructions" in prompt
-assert "earlier in this conversation" not in build_system_prompt("/sandbox", "", [], "")
+assert "earlier in this conversation" not in with_context("and the quiz?")
 assert Memory.history.snapshot() == [("what's on my screen?", "Your class calendar is open.")]
 saved = "".join(f.read_text() for f in root.rglob("*.json*"))
 assert "Bio quiz" not in saved, "screen notes reached the disk"

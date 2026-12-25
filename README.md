@@ -374,8 +374,12 @@ Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset wh
 
 ## Coming in V1.0
 
+- **A Mac app:** `Iris.app` in a `.dmg`, with Python and all the libraries inside (Ollama and the models stay separate). Build it with `bash packaging/build_mac.sh`; it runs on the macOS version its Python was built for, or newer. It doesn't read `.env`: put keys in SETTINGS.
 - **Past-due tasks clear themselves:** the day after its due date, a task leaves the TASKS panel and the lists. It isn't counted as done, and it stays in your schedule file: "move the essay to Friday" brings it back.
-- **A logo** in the header, and an app icon (`assets/`) for the installed app.
+- **Locked library versions:** `requirements.txt` lists the exact versions that were tested together (made from `requirements.in`).
+- **Quicker, more reliable answers:** the model now gets enough room for all of Iris's instructions (Ollama's default silently cut most of them off, so Iris sometimes said "done" without doing it), reads them once instead of for every reply, and Iris starts talking after the first sentence while the rest is still being written. The model gets ready in the background when Iris opens or starts listening.
+- **An UPDATE button** (Mac app, SETTINGS > Updates): Iris asks GitHub for the newest version number at start and once a day (switch it off there; nothing about you is sent). UPDATE NOW downloads it, checks its signature, closes Iris, swaps the app and opens it again. Your data stays as it is, and if the new version doesn't start, the old one is put back. To publish one: see the top of `packaging/release.py`.
+- **A logo** in the header, and Iris's own icon in the Dock (`assets/`): the installed app opens in its own window, not a Chrome one.
 
 ## What's new in V0.9.4
 
