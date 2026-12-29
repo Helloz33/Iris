@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse
 import Agent
 import Diagnostics
 import Memory
+import Projects
 import Config
 import Settings
 import Updates
@@ -375,15 +376,18 @@ def run_diagnostics() -> None:
 
 _SETTING_NAMES = {"name": "name", "user_address": "how you are addressed", "home_place": "home town",
                   "auto_listen": "listen on start", "voice": "voice", "model": "model",
+                  "model_app": "program for the model", "lm_model": "model in LM Studio",
                   "tavily_key": "web search key", "quiet_on": "quiet switch", "quiet_hours": "quiet hours",
                   "screen_on": "screen awareness", "model_idle_minutes": "free model memory",
                   "canvas_url": "Canvas address", "canvas_token": "Canvas token",
+                  "calendar_link": "calendar link", "daily": "sleep and dinner times",
                   "hearing": "hearing", "whisper_model": "hearing model", "school": "school times",
                   "setup_done": "setup", "update_check": "check for updates"}
 
 
 def save_settings(changes: dict) -> None:
     """The SETTINGS tab (or the QUIET button) changed something."""
+    before = (Config.MODEL_APP, Config.MODEL)
     ok, error, notes = Settings.save(changes)
     hub.emit({"type": "settings_saved", "ok": ok, "error": error, "notes": notes, "changed": sorted(changes)})
     if not ok:
@@ -394,9 +398,11 @@ def save_settings(changes: dict) -> None:
     session.check_quiet()
     if {"hearing", "whisper_model"} & set(changes):
         threading.Thread(target=warm_hearing, daemon=True).start()
-    if {"model", "name", "address", "setup_done"} & set(changes):       # another model, or other instructions
+    if Config.MODEL_APP != before[0]:                                  # the other program needn't keep its model loaded
+        threading.Thread(target=Settings.free_other_model, args=before, daemon=True).start()
+    if {"model", "model_app", "lm_model", "name", "address", "setup_done"} & set(changes):       # another model, or other instructions
         threading.Thread(target=warm_model, daemon=True).start()
-    if "school" in changes:
+    if {"school", "daily"} & set(changes):
         hub.emit(schedule_view())
     if changes.get("setup_done") and Config.AUTO_LISTEN_ON_START and not session.greeted:
         session.greeted = True                     # the setup is finished: now the usual greeting
@@ -408,13 +414,14 @@ def save_settings(changes: dict) -> None:
 
 def setup_info() -> None:
     """The setup wizard's computer check: memory, the suggested model, and whether Ollama is ready."""
+    import LmStudio
     import Setup
     info = Setup.machine()
     hub.emit({"type": "setup_info", "machine": info, "recommend": Setup.recommend(info),
-              "ollama": Setup.ollama_status(), "voices": Settings.installed_voices(),
+              "ollama": Setup.ollama_status(), "lm": LmStudio.status(), "voices": Settings.installed_voices(),
               "voice_in_use": Config.voice(), "model_in_use": Config.MODEL, "values": {k: v for k, v in Settings.current().items()
                                                          if k not in Settings.SECRETS},
-              "school": Settings.view(with_options=False).get("school")})
+              **{k: v for k, v in Settings.view(with_options=False).items() if k in ("school", "daily")}})
 
 
 _pulling = threading.Lock()
@@ -441,7 +448,7 @@ def free_model() -> None:
     import Llm
     ok = Llm.free_model()
     hub.emit({"type": "settings_saved", "ok": ok, "changed": [],
-              "error": "" if ok else "Ollama did not answer, so nothing was freed.",
+              "error": "" if ok else f"{Llm.app_name()} did not answer, so nothing was freed.",
               "notes": ["Freed. The next answer takes a few seconds longer while the model loads."] if ok else []})
     if ok:
         hub.add_log("free_model", "RUN", Config.MODEL, "ok")
@@ -559,6 +566,52 @@ def canvas_test() -> None:
     ok = not text.startswith("Error: ")
     hub.emit({"type": "canvas_test", "ok": ok, "text": text.removeprefix("Error: ")})
     hub.add_log("canvas", "WEB", "test connection", "ok" if ok else "failed")
+
+
+_calendar_busy = threading.Lock()
+
+
+def calendar_list() -> None:
+    from Tools import calendar_link
+    hub.emit({"type": "calendar_list", **calendar_link.waiting()})
+
+
+def calendar_check() -> None:
+    """CHECK NOW in the Calendar card (also right after a link was saved): read it, then open the list."""
+    from Tools import calendar_link
+    if not _calendar_busy.acquire(blocking=False):
+        return
+    try:
+        result = calendar_link.check()
+        found = calendar_link.summary(result)
+        hub.add_log("calendar", "WEB", "check", f"{result['new']} new")
+        hub.emit({"type": "calendar_checked", "ok": True, "text": found or "Nothing new in your calendar."})
+        if found or result["left_out"] and any(result["left_out"].values()):
+            calendar_list()
+    except calendar_link.CalendarError as exc:
+        hub.add_log("calendar", "WEB", "check", "failed")
+        hub.emit({"type": "calendar_checked", "ok": False, "text": str(exc)})
+    except Exception as exc:
+        print(f"[calendar] {type(exc).__name__}")          # never the details: they could contain the link
+        hub.emit({"type": "calendar_checked", "ok": False, "text": "Something went wrong while reading your calendar."})
+    finally:
+        _calendar_busy.release()
+    hub.emit(Settings.view())
+
+
+def calendar_apply(msg: dict) -> None:
+    """The list's COPY button: only the keys come from the page, the events themselves are kept here."""
+    from Tools import calendar_link
+    keys = msg.get("keys") if isinstance(msg.get("keys"), list) else []
+    try:
+        answer = calendar_link.apply(keys, skip=bool(msg.get("skip")), sure=bool(msg.get("sure")))
+    except Exception as exc:
+        print(f"[calendar] {type(exc).__name__}: {exc}")
+        answer = {"ok": False, "ask": False, "text": "Something went wrong, so not everything was copied."}
+    hub.add_log("calendar", "RUN", "copy", answer["text"][:120])
+    hub.emit({"type": "calendar_applied", **answer, **{"list": calendar_link.waiting()}})
+    hub.emit(schedule_view())
+    hub.emit(Settings.view())
 
 
 def preview_voice(voice: str) -> None:
@@ -767,7 +820,7 @@ class Session:
                 print(f"[daily] {exc}")
 
     def daily_once(self, now: datetime | None = None) -> None:
-        from Tools import briefing, canvas
+        from Tools import briefing, calendar_link, canvas
         now = now or datetime.now()
         if canvas.configured() and now.hour >= Config.CANVAS_CHECK_HOUR \
                 and canvas._load().get("last_check", "")[:10] != now.date().isoformat():
@@ -779,6 +832,16 @@ class Session:
                     self.announce_line(line)
             except canvas.CanvasError as exc:
                 hub.add_log("canvas", "WEB", "morning check", str(exc)[:80])
+        if calendar_link.configured() and now.hour >= Config.CANVAS_CHECK_HOUR \
+                and calendar_link._load()["last_check"][:10] != now.date().isoformat():
+            try:
+                line = calendar_link.summary(calendar_link.check(now.date()))
+                hub.add_log("calendar", "WEB", "morning check", line or "nothing new")
+                if line:
+                    known = "Google Calendar" if "Google" in line else "calendar link"
+                    self.announce_line(f'{line} Say "check my {known}" to pick what I copy.')
+            except calendar_link.CalendarError as exc:
+                hub.add_log("calendar", "WEB", "morning check", str(exc)[:80])
         if briefing.due_now(now):
             briefing.mark_given(now)
             hub.add_log("weekly_briefing", "RUN", "Sunday briefing", "ok")
@@ -874,8 +937,15 @@ class Session:
     def timer_done(self, text: str) -> None:
         """A timer ended (called from its timer thread). It speaks, except in quiet mode (then it is a
         silent notification, like reminders)."""
+        self._tell("timer", text, "done")
+
+    def project_says(self, text: str) -> None:
+        """A project's plan is ready, it is finished, or it needs the user (called from its thread)."""
+        self._tell("project", text, "spoken")
+
+    def _tell(self, what: str, text: str, result: str) -> None:
         silent = Settings.quiet_now()[0]
-        hub.add_log("timer", "RUN", text, "silent (quiet mode)" if silent else "done")
+        hub.add_log(what, "RUN", text, "silent (quiet mode)" if silent else result)
         hub.toast(text)
         reminders.notify(text)
         if silent:
@@ -1012,14 +1082,43 @@ class Session:
 session = Session()
 
 
+def project_view() -> None:
+    hub.emit({"type": "projects", **Projects.view()})
+
+
+def project_do(msg: dict) -> None:
+    """The buttons of the PROJECTS tab."""
+    kind, pid = msg.get("type"), str(msg.get("id", ""))
+    try:
+        if kind == "project_new":
+            ok, text = Projects.plan(str(msg.get("topic", "")), str(msg.get("notes", "")))
+        elif kind == "project_open":
+            path = Projects.file_of(Projects._get(pid))
+            ok = bool(path and system.open_file(path))
+            text = "Opened your study guide." if ok else "I couldn't open that file."
+        else:
+            ok, text = Projects.act(pid, str(msg.get("what", "")), msg.get("parts"))
+    except Exception as exc:
+        print(f"[project] {type(exc).__name__}: {exc}")
+        ok, text = False, "That didn't work. Try it again."
+    hub.add_log("project", "RUN", str(msg.get("what") or kind), "ok" if ok else text[:120])
+    hub.emit({"type": "project_said", "ok": ok, "text": text, "new": kind == "project_new"})
+    project_view()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from Tools import calendar_link
     hub.loop = asyncio.get_running_loop()
     instrument_tools()
     set_confirm_handler(confirm)
     Memory.set_event_handler(on_memory_event)
     Agent.set_status_handler(session.announce)
     screen.set_look_handler(lambda: hub.emit({"type": "screen_look"}))   # the UI flashes its SCREEN badge
+    calendar_link.set_list_handler(calendar_list)
+    Projects.set_handlers(changed=project_view, announce=session.project_says,
+                          busy=lambda: Agent.answering() or hub.state in ("thinking", "confirm"))
+    threading.Timer(20, Projects.resume).start()       # after the busy first seconds
     reminders.start(deliver=session.remind)
     timers.start(deliver=session.timer_done)
     # A conversation the app never got to save (crash, force quit, closed window) is saved now.
@@ -1070,6 +1169,10 @@ def handle(msg: dict) -> None:
         threading.Thread(target=edit_schedule, args=(msg,), daemon=True).start()
     elif kind == "list_notes":
         hub.emit(notes_view())
+    elif kind == "list_projects":
+        threading.Thread(target=project_view, daemon=True).start()
+    elif kind in ("project_new", "project_act", "project_open"):
+        threading.Thread(target=project_do, args=(msg,), daemon=True).start()
     elif kind in ("toggle_note", "delete_note"):
         # The user clicked it themselves in the Reminders tab, so no popup.
         nid = str(msg.get("id", ""))
@@ -1096,6 +1199,18 @@ def handle(msg: dict) -> None:
         threading.Thread(target=save_settings, args=({"quiet_on": bool(msg.get("on"))},), daemon=True).start()
     elif kind == "canvas_test":
         threading.Thread(target=canvas_test, daemon=True).start()
+    elif kind == "calendar_check":
+        threading.Thread(target=calendar_check, daemon=True).start()
+    elif kind == "calendar_list":
+        threading.Thread(target=calendar_list, daemon=True).start()
+    elif kind == "calendar_apply":
+        threading.Thread(target=calendar_apply, args=(msg,), daemon=True).start()
+    elif kind == "calendar_again":
+        def again() -> None:
+            from Tools import calendar_link
+            calendar_link.show_skipped_again()
+            calendar_check()
+        threading.Thread(target=again, daemon=True).start()
     elif kind == "setup_info":
         threading.Thread(target=setup_info, daemon=True).start()
     elif kind == "pull_model":

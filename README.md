@@ -1,4 +1,4 @@
-# Iris V1.0.1 (formerly Jarvis)
+# Iris V1.1 (formerly Jarvis)
 
 A local, voice-first assistant built around Ollama, with a holographic control-center UI, a personality, long-term memory, a clock, a schedule you can talk to (with spoken reminders and a Reminders tab for "don't forget" notes), a "Iris wake up" wake word, tasks with deadlines that plan themselves, filesystem tools, a controlled Python runner, Tavily web search, and a permanent log book.
 
@@ -20,7 +20,9 @@ Iris/                      <- the folder can keep its old name; the assistant is
 ├── Strings.py               <- lines Iris says that do not come from the model (reminders, timers)
 ├── paths.py                 <- where code and personal data live (kept apart)
 ├── Diagnostics.py           <- SETTINGS > RUN DIAGNOSTICS: checks Ollama, model, microphone, voice, data
-├── Llm.py                   <- the one place that calls Ollama chat (thinking switched off for speed)
+├── Llm.py                   <- the one place that calls the model (thinking switched off for speed)
+├── LmStudio.py              <- LM Studio instead of Ollama
+├── Projects.py              <- projects: study guides made in the background from an approved plan
 ├── requirements.txt         <- the Python packages the app needs
 ├── requirements-dev.txt     <- extra packages for the tests
 ├── .env                     <- your TAVILY_API_KEY (never committed)
@@ -40,6 +42,7 @@ Iris/                      <- the folder can keep its old name; the assistant is
 │   ├── events.py            <- add, change, delete, place, clear a day
 │   ├── planner.py           <- goals, plan_week, homework, days off
 │   ├── tasks.py             <- tasks with deadlines: planning, priority, warnings before losing time
+│   ├── daily.py             <- sleep and dinner times
 │   ├── alerts.py            <- which reminders are due
 │   ├── view.py              <- the SCHEDULE tab's data
 │   ├── edit.py              <- changes made by clicking in the SCHEDULE tab
@@ -58,6 +61,7 @@ Iris/                      <- the folder can keep its old name; the assistant is
 │   ├── opener.py            <- open an app or a website, saved link nicknames
 │   ├── screen.py            <- screen awareness: answers questions about what is on your screen
 │   ├── canvas.py            <- Canvas (school site), read-only: new work, agenda pages, announcements
+│   ├── calendar_link.py     <- copies events from a Google Calendar private link (read-only)
 │   ├── briefing.py          <- the weekly briefing, built from your tasks, schedule and Canvas
 │   ├── python_runner.py
 │   ├── weather.py           <- live weather from Open-Meteo (no key needed)
@@ -78,7 +82,7 @@ Iris/                      <- the folder can keep its old name; the assistant is
 | Windows | `%APPDATA%\Iris` |
 | Linux | `~/.local/share/Iris` |
 
-Inside it: `Test/` (the only folder Iris's file tools may touch), `memory_data/` (your memory), `Schedule_data/` (schedule, notes, timers, Canvas inbox), `logs/` (the Log
+Inside it: `Test/` (the only folder Iris's file tools may touch), `memory_data/` (your memory), `Schedule_data/` (schedule, notes, timers, Canvas inbox), `projects/` (projects and their progress), `logs/` (the Log
 Book), `settings.json` (the SETTINGS tab) and `.window/` (the app window's browser profile). Before V1.0 these lived in
 the project folder; the first start of the new version moves them over by itself. Keys (the web search key and the
 Canvas token) are kept in **Keychain** (macOS) or **Credential Manager** (Windows), not in a file.
@@ -101,6 +105,9 @@ Everything from V0.5 (memory, personality, clock, search), plus:
 - **Quiet mode.** For class, the library or a sleeping house. Press QUIET under the eye (or say or type "quiet mode on"), or set quiet hours in SETTINGS, like Monday to Friday 07:30 to 14:30. While quiet: the microphone stays off and you type instead, replies appear as text only, and reminders and timers arrive as silent notifications. Quiet hours can cross midnight (22:00 to 07:00). The eye turns violet and says QUIET.
 - **Screen awareness.** Turn it on in SETTINGS > Screen, then ask "what's on my screen?", "what does this error say?" or "what am I looking at?". Iris takes one picture of your main screen only when you ask, shows it to the model on your computer, and throws it away: it is never saved or uploaded. While the switch is on, a gold SCREEN badge sits under the eye and pulses while she looks. Answers take about 15 to 20 seconds. She says "I can't tell" rather than guess at tiny text. She also jots down a few short notes of the important things she saw (dates, deadlines, numbers, names, errors, never passwords or codes), so follow-ups like "when was that quiz again?" or "what was due Monday on that page?" are answered in a few seconds without a new picture. The notes stay only in the current conversation: they are never written to disk, never put in long-term memory, and are gone when the conversation ends. macOS asks for Screen Recording permission the first time (see Troubleshooting).
 - **Canvas.** Connect your school's Canvas in SETTINGS > Connections (the address, like yourschool.instructure.com, and a token from Canvas: Account > Settings > New Access Token). Say "check Canvas" (Iris also checks once each morning while she's open) and she looks for upcoming assignments, quizzes and discussions you haven't turned in, each class's current agenda (found in the course's pages or Modules, or on its home page when the teacher posts work there), tests and due dates on your teachers' Canvas calendars, and last week's announcements. Agendas made as pictures are read by the vision model on your computer. For each new item she asks yes or no before adding it as a task ("Act II quiz (English 10 Honors), due Tue Dec 1"), with a starting estimate you can change. Something you said no to isn't asked again. Work due today is left out (too late to plan time for it); work due tomorrow is planned for today. Missing (past-due) work is left out. You can also paste a page link: "read this agenda https://...". Iris only reads Canvas; she can't change or submit anything.
+- **Projects (study guides).** "Make a study guide on the French Revolution", or type the topic in the PROJECTS tab, where you can also paste your class notes. Iris first makes a plan of 3 to 5 parts that you can change; nothing starts before you press START (or say "start the project"). Then she works in the background, one step at a time: search the web (trusted sites like Britannica, OpenStax and Khan Academy first), write a part with source numbers, check it against those sources, then key terms and practice questions from every part. A part that fails the check twice waits for you: try again, keep it, or leave it out. Talking to her goes first; she stops writing and does that step again afterwards, so her answers can take a few seconds longer meanwhile. "How's my project going?", "pause the project", "open my study guide". Closing the app is fine: she goes on next time. The guide is a web page you can print, plus a text version, in `Test/projects/`. It takes 5 to 10 minutes on a 16 GB Mac. Without a web search key it's written from the model's own knowledge, and says so.
+- **Google Calendar (copying).** In Google Calendar on the web: Settings > your calendar > Integrate calendar > "Secret address in iCal format". Paste it in SETTINGS > Calendar. Iris shows one list of what's coming; tick what you want and press COPY. She looks once each morning (or say "check my Google Calendar") and offers only what is new, changed or cancelled. She never changes your Google Calendar, and changes you make in Iris don't go back. All-day events are left out, and an event that overlaps something in Iris (dinner, for example) can't be copied until you move one of them.
+- **Sleep and dinner times.** Nothing is ever planned on them. Change them in SETTINGS > Sleep & Dinner.
 - **A weekly briefing.** "What's my week look like?" or "weekly briefing": what's due, tests and quizzes, your busiest day, anything getting urgent, and Canvas items waiting for a yes or no. Every date and number comes from your data, not from the model. It also lists what's planned for your weekly goals ("Physics self-study 2 hours (Monday and Thursday)"). On Sunday evening, if she's open, Iris first plans the week (your goals go into free time, like "plan my week"), then gives the briefing by herself (as text in quiet mode), including anything that didn't fit.
 - **Hearing on your computer (local Whisper).** What you say is turned into text on your own computer by Whisper (faster-whisper), not sent to Google. It's told to expect words like "Iris" and "Canvas", and writes times the way the schedule understands ("6:10 PM"). The model (base.en, about 145 MB; tiny.en and small.en are in SETTINGS > Voice) downloads once, the first time the app starts with internet; until then, and whenever it can't load, Google hears that phrase instead. Diagnostics has a Hearing line.
 - **Free the model's memory when idle.** The model uses about 6 GB while it is loaded. SETTINGS > Model & keys sets how long it stays loaded after the last answer (1 minute to 1 hour, or never), and "Free it now" unloads it at once. The next answer after that takes a few seconds longer while it loads.
@@ -156,6 +163,15 @@ Needs a Mac with an **Apple chip** and **macOS 27 or newer**. On an older macOS,
 4. Follow the short setup. It suggests a model for your Mac and downloads it (several GB). Allow the microphone when macOS asks.
 
 Later versions: SETTINGS > Updates > UPDATE NOW.
+
+## Using LM Studio instead of Ollama
+
+1. In [LM Studio](https://lmstudio.ai) (0.4 or newer), download a model that can use tools; one that can also see pictures is best (needed for screen awareness and Canvas agenda pictures).
+2. For smarter memory search, also download `nomic-embed-text-v1.5` there. Without it, memories are matched by keywords.
+3. In LM Studio's Developer tab, start the server.
+4. In Iris: SETTINGS > Model & Keys > **Runs with** > LM Studio, pick the model, SAVE.
+
+Iris loads the model herself with enough room for her instructions, and it leaves memory after the idle time you set. If LM Studio had the same model open with less room, Iris loads it again. How well she picks the right tool depends on the model. Another port: set `IRIS_LMSTUDIO_URL=http://localhost:PORT` (only this computer is allowed). LM Studio's "require API token" switch must be off.
 
 ## Setup (from scratch)
 
@@ -350,6 +366,8 @@ New in V0.5:
 - Recalled memories are given to the model labelled as data, not instructions.
 - Screen awareness (V0.9.1) is off by default, looks only when you ask, and never saves the picture. Text on your screen counts as outside content, like a web page: in that turn Iris can't save memories or open links from it without asking you. The model can't decide to look at the screen after reading outside content, and a screen answer ends the turn.
 - After outside content (a web page, a file, script output or the screen), creating a file or running a script asks you first and shows what would be written or run (V0.9.1). In a turn that read nothing from outside, they work as before.
+- Projects (V1.1): the model that writes a guide has no tools at all, so nothing in a web page or in your notes can make Iris do something. Files are only written to `Test/projects/<name>/`; text from the web is shown as plain text, never as code. A project has limits (12 searches, 60 minutes of work, then it asks you) and waits when the battery is under 20% or a Mac runs hot.
+- The Google Calendar link works like a password: it's saved in Keychain / Credential Manager, never shown again in the app, and only used to read the calendar over https. Nothing is copied until you press COPY.
 - Canvas (V0.9.2) is read-only: Iris only sends GET requests. The token is saved in Keychain / Credential Manager (never in a file, never shown again in the app) and is only ever sent to your Canvas address over https; a file download that redirects to a storage server, and pictures hosted on other sites, never get it. Everything read from Canvas is outside content: the model that reads a page has no tools, its answer is only a list of dated items that Python checks, and nothing becomes a task until you say yes.
 - `memory_data/` is local only. Embeddings and summaries are made by your local Ollama.
 
@@ -383,6 +401,17 @@ launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
 ```
 
 Then quit Ollama (menu bar icon > Quit Ollama) and open it again. These reset when the Mac restarts, so run them again after a restart. `launchctl getenv OLLAMA_KV_CACHE_TYPE` shows whether one is set. `ollama ps` shows how much memory the model is using.
+
+## What's new in V1.1
+
+- **Projects** (`Projects.py`, the PROJECTS tab): study guides made in the background from a plan you approve.
+- **Google Calendar copying** (`Tools/calendar_link.py`) and **sleep and dinner times** you can change (`Schedule/daily.py`).
+- Plain answers no longer end with "Done, sir."
+- New tests: `tests/test_projects.py`, `tests/test_calendar.py` (made-up model, web results and calendar: no network).
+- V1.0.2 was never released by itself; its changes are part of V1.1:
+
+- **LM Studio works too:** SETTINGS > Model & Keys > Runs with, or in the first-start setup. Ollama stays the default. See "Using LM Studio instead of Ollama".
+- **Moving events is more reliable:** "move the dentist to Saturday at 2" changes the event that is there instead of adding a second one, keeps its length, and Iris reads the new day and time from your calendar. If a schedule change fails, she can't say it worked.
 
 ## What's new in V1.0.1
 

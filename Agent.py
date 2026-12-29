@@ -11,8 +11,6 @@ import re
 import threading
 from typing import Any
 
-import ollama
-
 import Config
 import Llm
 import Memory
@@ -20,7 +18,7 @@ import QuickPaths
 from Personality import build_system_prompt, search_announcement, with_context
 from QuickPaths import phrase as _phrase
 from QuickPaths import quick_reply
-from Schedule.events import settle_day
+from Schedule.events import moved_reply, settle_day, settle_move
 from ToolSchemas import FUNCTIONS, TOOLS
 from Tools import (
     SANDBOX,
@@ -126,15 +124,48 @@ _CLAIM_RE = re.compile(
 )
 
 
-_CHANGE_ASK = re.compile(r"\b(add|remove|delete|cancel|clear|move|reschedule|rename|schedule|book|set|drop|mark)\b", re.I)
+_CHANGE_ASK = re.compile(r"\b(add|remove|delete|cancel|clear|move|shift|push|postpone|reschedule|rename|schedule|book|set|drop|mark)\b", re.I)
 _BARE_OK = re.compile(r"^\W*(?:done|all\s+set|all\s+done|okay|ok|sure|got\s+it|taken\s+care\s+of|consider\s+it\s+done)"
                       r"(?:[,.!]?\s*(?:sir|ma'am))?\W*$", re.I)
 
 
+# "I've moved it to Saturday. Is that right?" is a claim too, although it ends in a question.
+_DONE_RE = re.compile(
+    r"\b(?:i(?:'|\u2019)ve|i have|has been|have been)\s+(?:now\s+|just\s+|successfully\s+)?"
+    r"(?:added|scheduled|booked|moved|rescheduled|updated|changed|shifted|removed|deleted|cancell?ed)\b", re.IGNORECASE)
+
+
+# "I'll reschedule it to Saturday. Done, sir.", again without calling a tool.
+_WILL_RE = re.compile(r"\b(?:i(?:'|\u2019)ll|i will)\s+(?:now\s+|just\s+)?(?:add|schedule|book|move|reschedule|update|change|"
+                      r"shift|push|remove|delete|cancel)\b(?![^.!?]*\b(?:if|once|when|after|unless)\b)", re.IGNORECASE)
+_THEN_DONE = re.compile(r"[.!]\s*(?:all\s+)?(?:done|set)\b(?:[,\s]+(?:sir|ma'am))?\s*[.!]", re.IGNORECASE)
+
+
 def _claims_schedule_change(content: str, user_text: str = "") -> bool:
+    if content and len(content) < 400 and _CHANGE_ASK.search(user_text or "") and (
+            _THEN_DONE.search(content) or "?" not in content and _WILL_RE.search(content)):
+        return True
+    if "?" in (content or "") and len(content) < 400 and _CHANGE_ASK.search(user_text or "") and any(
+            _DONE_RE.search(part) for part in re.findall(r"[^.!?]+[.!](?=\s|$)", content)):
+        return True
     if bool(content) and _BARE_OK.match(content) and _CHANGE_ASK.search(user_text or ""):
         return True                      # "Done." to "remove the essay" without calling a tool
     return bool(content) and len(content) < 400 and "?" not in content and bool(_CLAIM_RE.search(content))
+
+
+_DATE_AND_TIME = re.compile(r"\s*(\d{4}-\d\d-\d\d)[T ]+(\d{1,2}:\d\d)(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?\s*")
+
+
+def _split_times(arguments: dict) -> dict:
+    """Some models write start as "2026-12-30T14:00": make that a date and a time."""
+    out = dict(arguments)
+    for key in ("end", "start"):
+        m = _DATE_AND_TIME.fullmatch(str(out.get(key) or ""))
+        if m:
+            out[key] = m.group(2)
+            if key == "start" and not out.get("date") and not out.get("repeat_days"):
+                out["date"] = m.group(1)
+    return out
 
 
 def _promises_search(content: str) -> bool:
@@ -200,6 +231,11 @@ def plain_error(name: str, exc: Exception) -> str:
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
 
 
+def drop_done(text: str) -> str:
+    """"The capital is Paris. Done, sir." -> without the "Done", for an answer that did nothing."""
+    return re.sub(r"(?<=[.!?])\s+(?:all\s+)?done(?:,\s*[\w' ]{1,20})?[.!]*\s*$", "", text, flags=re.I) if isinstance(text, str) else text
+
+
 def tidy_reply(text: str) -> str:
     """Replies are spoken: remove markdown the model slipped in (**bold**, ### headings, bullets, emoji)."""
     if isinstance(text, str):                         # "Iris: Hello." -> "Hello." (copied from the examples)
@@ -232,6 +268,11 @@ class _Cancelled(Exception):
 def cancel() -> None:
     """Stop the turn that is running now (if any) at its next step."""
     _cancelled.set()
+
+
+def answering() -> bool:
+    """Is a turn running right now? (Projects wait for it.)"""
+    return _turn_lock.locked()
 
 
 def _check_cancelled() -> None:
@@ -291,7 +332,10 @@ def _run_turn(user_text: str) -> str:
         },
     ]
 
+    before = len(messages)
     reply = tidy_reply(_run_loop(messages, user_text))
+    if not any(isinstance(m, dict) and m.get("role") == "tool" for m in messages[before:]):
+        reply = drop_done(reply)
     _check_cancelled()
     Memory.history.add_turn(user_text, reply, screen.take_notes(), sent)
     return reply
@@ -351,6 +395,7 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
     search_forced = False
     sched_called = False
     sched_nudged = False
+    sched_error = ""            # why the last schedule change failed, while none has worked
 
     while calls_used < MAX_TOOL_CALLS:
         _check_cancelled()
@@ -395,14 +440,17 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
                     messages.append({
                         "role": "user",
                         "content": (
-                            "You said the schedule was changed, but you did not call a tool, "
-                            "so nothing changed. If I asked for a change, call add_event, "
+                            "You said the schedule was changed, but "
+                            + (f"the tool failed ({sched_error}), " if sched_error else "you did not call a tool, ")
+                            + "so nothing changed. If I asked for a change, call add_event, "
                             "update_event, delete_event, delete_task, set_goal or set_day_off now with exact "
                             "values (title, date YYYY-MM-DD or 'today', start and end as HH:MM). "
                             "If something is missing, ask me one short question instead."
                         ),
                     })
                     continue
+                elif sched_error and not sched_called and _claims_schedule_change(content, user_text):
+                    return f"That didn't work, so nothing changed: {sched_error}"
                 else:
                     return content or "Done."
 
@@ -425,8 +473,11 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
                         web_called = True
                         _announce(search_announcement(arguments.get("query", "")))
 
-                    if name in _SCHEDULE_TOOLS:
-                        sched_called = True
+                    if name in ("add_event", "update_event"):   # "move the dentist to 5": the one already there
+                        arguments = _split_times(arguments)
+                        name, arguments, question = settle_move(name, arguments, user_text)
+                        if question:
+                            return question
 
                     if name in ("update_event", "delete_event"):        # one day of a repeating event, or every week?
                         arguments, question = settle_day(name, arguments, user_text)
@@ -453,6 +504,12 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
             if not isinstance(result, str):
                 result = json.dumps(result, indent=2)
 
+            if name in _SCHEDULE_TOOLS:         # a change that failed gives no right to say "I've moved it"
+                if result.startswith("Error"):
+                    sched_error = result.removeprefix("Error: ")
+                else:
+                    sched_called = True
+
             print(f"[tool] {name}: {result}")
 
             messages.append(
@@ -464,6 +521,11 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
             )
 
             calls_used += 1
+
+            if name == "update_event" and len(calls) == 1 and isinstance(arguments, dict):
+                said = moved_reply(arguments, result, user_text)
+                if said:
+                    return said
 
             # IMPORTANT:
             # Once a write/delete operation succeeds, end this turn.
@@ -506,29 +568,29 @@ def _run_loop(messages: list[dict[str, Any]], user_text: str = "") -> str:
 
 
 def check_ollama() -> bool:
-    """Check that Ollama is running and the selected model is installed."""
+    """Check that Ollama (or LM Studio) is running and the selected model is installed."""
 
     try:
-        ollama.list()
+        Llm.check_running()
 
     except Exception as exc:
         print(
-            "Error: Ollama is not running or is unreachable: "
+            f"Error: {Llm.app_name()} is not running or is unreachable: "
             f"{exc}"
         )
         return False
 
     try:
-        info = ollama.show(Config.MODEL)
+        capabilities = Llm.capabilities(Config.MODEL)
 
     except Exception:
         print(
             f"Error: model '{Config.MODEL}' is not installed. "
-            f"Run: ollama pull {Config.MODEL}  (or pick another model in the SETTINGS tab)"
+            + ("Pick another model in the SETTINGS tab." if Llm.lm_studio() else
+               f"Run: ollama pull {Config.MODEL}  (or pick another model in the SETTINGS tab)")
         )
         return False
 
-    capabilities = getattr(info, "capabilities", None)
     if capabilities and "tools" not in capabilities:
         print(
             f"Warning: '{Config.MODEL}' does not list tool support, so {Config.NAME} may "
@@ -539,7 +601,7 @@ def check_ollama() -> bool:
         print(
             f"Note: embedding model '{Memory.embeddings.EMBED_MODEL}' is not "
             f"installed, so memory falls back to keyword search. "
-            f"Run: ollama pull {Memory.embeddings.EMBED_MODEL}"
+            + ("Download it in LM Studio." if Llm.lm_studio() else f"Run: ollama pull {Memory.embeddings.EMBED_MODEL}")
         )
 
     return True

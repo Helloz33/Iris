@@ -1,4 +1,4 @@
-"""Keys and tokens (the web search key, the Canvas token) live in the computer's own password store:
+"""Keys and tokens (the web search key, the Canvas token, the calendar link) live in the computer's own password store:
 Keychain on macOS, Credential Manager on Windows (through the `keyring` package). Not in settings.json.
 
     available()          can this computer's password store be used?
@@ -18,7 +18,7 @@ from pathlib import Path
 import paths
 
 SERVICE = "Iris"
-NAMES = ("tavily_key", "canvas_token")
+NAMES = ("tavily_key", "canvas_token", "calendar_link")
 
 
 class _MemoryStore:

@@ -1,4 +1,4 @@
-"""Turn text into embeddings (via Ollama) and search them with plain numpy.
+"""Turn text into embeddings (via Ollama or LM Studio) and search them with plain numpy.
 
 No vector database: for a personal assistant (hundreds to a few thousand
 memories) comparing one vector against all of them takes milliseconds.
@@ -13,11 +13,16 @@ import re
 import numpy as np
 import ollama
 
+import Config
+import LmStudio
+
 EMBED_MODEL = os.getenv("IRIS_EMBED_MODEL") or os.getenv("JARVIS_EMBED_MODEL") or "nomic-embed-text"
 
 
 def embed(text: str) -> list[float] | None:
     """Return an embedding, or None if the embedding model is unavailable."""
+    if Config.MODEL_APP == "lmstudio":
+        return LmStudio.embed(text)
     try:
         response = ollama.embed(model=EMBED_MODEL, input=text)
         return list(response.embeddings[0])

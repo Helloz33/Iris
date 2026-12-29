@@ -130,26 +130,32 @@ def add_event(
 
         with _lock:
             data = _load()                # again, now that nothing else can save (the task planner runs in its own thread)
-            problem = _conflict(data, ev, skip_tasks=True)
-            if problem:
-                return f"Error: that {problem}"
-            covered = _task_overlaps(data, ev)          # planned task work this event sits on top of
-            after = copy.deepcopy(data)
-            after["events"] = [e for e in after["events"] if e["id"] not in {c["id"] for c in covered}] + [ev]
-            if covered:
-                refused = tasks.guard(data, after, "add an event over task time", title)
-                if refused:
-                    return refused
-            if kind == "fixed" and not permission.ask("add a fixed event", title, _describe(ev)):
-                return f"Add cancelled: you declined the fixed event {title}."
-            for c in covered:
-                data["events"].remove(c)
-            data["events"].append(ev)
-            moved = tasks.replan_after_change(data) if covered else ""
-            _save(data)
-        return f"Added {kind} event: {_describe(ev)}" + (f" {moved}" if moved else "")
+            return _insert(data, ev)
     except (ValueError, RuntimeError) as exc:
         return f"Error: {exc}"
+
+
+def _insert(data: dict, ev: dict) -> str:
+    """Put a new event in the schedule and save (call it inside the lock). Used by add_event and the calendar import."""
+    title, kind = ev["title"], ev["kind"]
+    problem = _conflict(data, ev, skip_tasks=True)
+    if problem:
+        return f"Error: that {problem}"
+    covered = _task_overlaps(data, ev)          # planned task work this event sits on top of
+    after = copy.deepcopy(data)
+    after["events"] = [e for e in after["events"] if e["id"] not in {c["id"] for c in covered}] + [ev]
+    if covered:
+        refused = tasks.guard(data, after, "add an event over task time", title)
+        if refused:
+            return refused
+    if kind == "fixed" and not permission.ask("add a fixed event", title, _describe(ev)):
+        return f"Add cancelled: you declined the fixed event {title}."
+    for c in covered:
+        data["events"].remove(c)
+    data["events"].append(ev)
+    moved = tasks.replan_after_change(data) if covered else ""
+    _save(data)
+    return f"Added {kind} event: {_describe(ev)}" + (f" {moved}" if moved else "")
 
 
 def _change(data: dict, found: dict, ev: dict, same_time: bool = False) -> str:
@@ -404,6 +410,108 @@ def settle_day(tool: str, arguments: dict, user_text: str) -> tuple[dict, str]:
         return arguments, (f"{found['title']} repeats every {days}. Say \"skip {found['title']} on\" and the day for "
                            f"just one day, or \"delete {found['title']} every week\" to remove it for good.")
     return arguments, ""
+
+
+_MOVE = re.compile(r"\b(?:move|shift|resched\w*|push|bump|postpone|delay|change|switch)\b", re.I)
+_ADDS = re.compile(r"\b(?:add|put|create|new(?!\s+(?:time|date|day|slot))|another|also|extra|book|set\s+up)\b", re.I)
+_SAYS_END = re.compile(r"\b(?:until|till|ending|ends?)\b|\d\s*(?:[ap]\.?m\.?)?\s*(?:-|–|to)\s*\d", re.I)
+
+
+def _same_thing(name: str, title: str) -> bool:
+    """Like _name_matches, but 'dentist appointment' is also 'Dentist visit'."""
+    plain = {"appointment", "visit", "meeting", "session", "event", "block", "time", "my", "the", "a"}
+    a, b = (set(re.findall(r"[a-z0-9]+", t.lower())) - plain for t in (name, title))
+    return (a <= b or b <= a) if a and b else _name_matches(name, title)
+
+
+def _moved_by(words: str) -> int:
+    """"Push it back an hour" -> 60, "30 minutes earlier" -> -30, 0 when the words don't say."""
+    m = re.search(r"\b(half\s+an|an?|one|two|three|\d+)\s+(hours?|minutes?|mins?)\b", words, re.I)
+    later = re.search(r"\b(?:back|later|delay|postpone)\b", words, re.I)
+    earlier = re.search(r"\bearlier\b", words, re.I)
+    if not m or bool(later) == bool(earlier) or re.search(r"\b(?:to|at)\s+\d", words, re.I):
+        return 0
+    n = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3}.get(m.group(1).lower())
+    if m.group(1).lower().startswith("half"):
+        minutes = 30
+    else:
+        minutes = (n or int(m.group(1))) * (60 if m.group(2).lower().startswith("h") else 1)
+    return minutes if later else -minutes
+
+
+def settle_move(tool: str, arguments: dict, user_text: str) -> tuple[str, dict, str]:
+    """"Move my dentist visit to 5" is about an event that is already there. Smaller models call add_event and leave
+    two of them, or make up its name, day or length (seen with Qwen2.5 7B, 2026-12-25). -> (tool, arguments, a
+    question for the user or "")."""
+    from .parsers import _date_ranges
+    same = (tool, arguments, "")
+    words = str(user_text or "")
+    moving = bool(_MOVE.search(words)) and not _ADDS.search(words)
+    if tool not in ("add_event", "update_event") or (tool == "add_event" and not moving):
+        return same
+    data, today, dates = _load(), date.today().isoformat(), _date_ranges(words)
+    ev = _find(data, str(arguments.get("event_id") or "")) if tool == "update_event" else None
+    if not isinstance(ev, dict):
+        name = str(arguments.get("event_id" if tool == "update_event" else "title") or "")
+        found = [e for e in data["events"] if _same_thing(name, e["title"])
+                 and (e.get("until", "9999") if e.get("days") else e.get("date", "")) >= today]
+        if len(found) > 1:              # the day they named may say which one
+            found = [e for e in found if e.get("date") in {d[0] for d in dates}] or found
+        if not found:
+            return same
+        if len(found) > 1:
+            names = " or ".join(f"{e['title']} ({_describe_when(e)})" for e in found[:4])
+            return tool, arguments, f"Which one do you mean: {names}?"
+        ev = found[0]
+    keep = ("date", "start", "end") if tool == "add_event" else tuple(arguments)
+    change = {**{k: arguments[k] for k in keep if arguments.get(k)}, "event_id": ev["id"]}
+    if not moving:
+        return "update_event", change, ""
+    if not ev.get("days") and not dates and not re.search(r"\b(?:days?|weeks?|months?|date)\b", words, re.I):
+        change.pop("date", None)        # no day in the words: the model made it up
+    named = {d for pair in dates for d in pair} - {ev.get("date")}
+    if not ev.get("days") and len(named) == 1:  # "to Saturday": count the days here, the model may get Wednesday
+        day = named.pop()
+        try:
+            given = _to_date(change["date"]) if change.get("date") else None
+        except ValueError:
+            given = None
+        later = given and given > date.fromisoformat(day) and given.weekday() == date.fromisoformat(day).weekday()
+        if not (later and re.search(r"\b(?:next|after|following)\b", words, re.I)):
+            change["date"] = day
+    old_start, length = _to_min(ev["start"]), _to_min(ev["end"]) - _to_min(ev["start"])
+    by = _moved_by(words)
+    try:
+        start = old_start + by if by else _to_min(change["start"]) if change.get("start") else None
+    except ValueError:
+        return "update_event", change, ""       # update_event explains what is wrong with the time
+    says_length = _SAYS_END.search(words) or (not by and re.search(r"\b(?:hours?|minutes?|mins?)\b", words, re.I))
+    if start is not None and 0 <= start < 24 * 60:
+        change["start"] = _hhmm(start)
+        if not (says_length and change.get("end")) and start + length < 24 * 60:
+            change["end"] = _hhmm(start + length)       # it stays as long as it was
+    elif not says_length:
+        change.pop("end", None)
+    return "update_event", change, ""
+
+
+def moved_reply(arguments: dict, result: str, user_text: str) -> str:
+    """What to say after a simple move, with the day and time from the schedule (the model said "today" for next
+    Friday). "" when the model should answer: more was asked, nothing changed, or there is more to tell."""
+    words = str(user_text or "")
+    if not result.startswith("Updated: ") or not result.endswith("]") or not _MOVE.search(words) \
+            or re.search(r"\b(?:and|then|also)\b|\?\s*\S", words, re.I):
+        return ""
+    ev = _find(_load(), str(arguments.get("event_id") or ""))
+    if not isinstance(ev, dict) or ev.get("days"):
+        return ""
+    return (f"Done. {ev['title']} is now {_pretty_day(date.fromisoformat(ev['date']))}, "
+            f"{_fmt(_to_min(ev['start']))} to {_fmt(_to_min(ev['end']))}.")
+
+
+def _describe_when(ev: dict) -> str:
+    day = "every " + ", ".join(ev["days"]) if ev.get("days") else _pretty_day(date.fromisoformat(ev["date"]))
+    return f"{day}, {_fmt(_to_min(ev['start']))}"
 
 
 def delete_event_tool(event_id: str, only_on: str = "") -> str:

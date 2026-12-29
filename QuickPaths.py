@@ -374,7 +374,8 @@ def phrase(result: str) -> str:
 
 def quick_reply(user_text: str) -> str | None:
     """The direct-path reply for this request, or None if the model should handle it."""
-    return (_quick_quiet(user_text) or _quick_canvas(user_text) or _quick_briefing(user_text)
+    return (_quick_quiet(user_text) or _quick_canvas(user_text) or _quick_calendar(user_text) or _quick_project(user_text)
+            or _quick_briefing(user_text)
             or _quick_timer(user_text) or _quick_day(user_text) or _quick_schedule(user_text)
             or _quick_when(user_text)
             or _quick_open(user_text) or _quick_weather(user_text) or _quick_screen(user_text))
@@ -398,6 +399,22 @@ def _quick_canvas(user_text: str) -> str | None:
     mark_untrusted()                                    # Canvas is outside content
     result = str(FUNCTIONS["check_canvas"](link=link.group(0).rstrip(".,)") if link else ""))
     return result.removeprefix("Error: ")
+
+
+# Only the outside calendar: "what's on my calendar" and "check my calendar" are about Iris's own schedule.
+_OUTSIDE = r"(?:(?:google|outlook|icloud|apple)(?:'s)?\s+calendar|calendar\s+link)"
+_CALENDAR = re.compile(
+    _LEAD + r"(?:check|sync|import|copy|update|refresh|read|go\s+through|look\s+at)\s+(?:(?:everything|events?|stuff|it\s+all)\s+)?"
+    r"(?:from\s+|with\s+)?(?:my\s+|the\s+)?" + _OUTSIDE + r"\s*(?:please|now|again|for\s+(?:new\s+)?(?:events?|stuff|changes))?\s*[.?!]*$"
+    r"|\b(?:anything|what's|whats|what\s+is)\s+new\s+(?:on|in|from)\s+(?:my\s+)?" + _OUTSIDE + r"\b", re.I)
+
+
+def _quick_calendar(user_text: str) -> str | None:
+    """'check my Google Calendar' -> read it and open the list to pick from. Nothing is copied by itself."""
+    if not _CALENDAR.search(" ".join((user_text or "").split())):
+        return None
+    from Tools import calendar_link
+    return calendar_link.check_calendar().removeprefix("Error: ")
 
 
 _DAY_WORD = (r"(?P<day>today|tonight|tomorrow|(?:on\s+)?(?:this\s+|next\s+)?"
@@ -541,3 +558,41 @@ def _quick_open(user_text: str) -> str | None:
     if result.startswith("Error: "):
         return result.removeprefix("Error: ")
     return Strings.with_address(result.rstrip("."))
+
+
+_GUIDE = re.compile(_LEAD + r"(?:i\s+(?:need|want)|(?:make|create|write|build|prepare|start|do)(?:\s+(?:me|us))?|(?:help\s+me\s+)?(?:make|with))\s+"
+                    r"(?:an?\s+|the\s+|my\s+)?(?:new\s+)?study\s+guide(?:\s+(?:on|about|for|covering|of)\s+(?P<topic>.+?))?"
+                    r"(?:[\s,]+(?:please|for\s+me))*\s*[.!?]*$", re.I)
+_MY_PROJECT = r"(?:the|my|that|this)\s+(?:study\s+guide\s+)?(?:project|projects|study\s+guide)(?:\s+project)?"
+_PROJECT_ASK = re.compile(_LEAD + r"(?:how(?:'s|\s+is|s|\s+are)\s+" + _MY_PROJECT + r"(?:\s+(?:going|coming(?:\s+along)?|doing|looking))?"
+                          r"|(?:what(?:'s|\s+is|s)\s+the\s+)?(?:status|progress)\s+(?:of|on)\s+" + _MY_PROJECT +
+                          r"|is\s+" + _MY_PROJECT + r"\s+(?:done|ready|finished)(?:\s+yet)?)\s*[.!?]*$", re.I)
+_PROJECT_ACT = re.compile(_LEAD + r"(?P<verb>start|begin|pause|stop|cancel|continue|resume|open|show(?:\s+me)?)\s+(?:working\s+on\s+)?"
+                          + _MY_PROJECT + r"(?:\s+please)?\s*[.!?]*$", re.I)
+
+
+def _quick_project(user_text: str) -> str | None:
+    """Study guides made in the background (Projects.py). Without a project, "the project" is not about these."""
+    import Projects
+    text = " ".join((user_text or "").split())
+    if m := _GUIDE.match(text):
+        return Projects.plan(m.group("topic") or "")[1]
+    if _PROJECT_ASK.match(text):
+        return Projects.status_line() if Projects.newest(*Projects.OPEN, "done") else None
+    m = _PROJECT_ACT.match(text)
+    if not m:
+        return None
+    verb = m.group("verb").lower().split()[0]
+    if verb in ("open", "show"):
+        p = Projects.newest("done")
+        if not p:
+            return None
+        from Tools import system
+        path = Projects.file_of(p)
+        return (f"Here is your study guide on {p['topic']}." if path and system.open_file(path) else
+                "I couldn't open that study guide. Its file isn't there any more.")
+    what, statuses = {"start": ("start", ("planned", "paused")), "begin": ("start", ("planned", "paused")),
+                      "continue": ("start", ("paused", "planned")), "resume": ("start", ("paused", "planned")),
+                      "pause": ("pause", ("working",))}.get(verb, ("stop", ("working", "waiting", "paused", "planning", "planned")))
+    p = next((found for s in statuses if (found := Projects.newest(s))), None)
+    return Projects.act(p["id"], what)[1] if p else None

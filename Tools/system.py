@@ -194,6 +194,18 @@ def open_url(url: str) -> bool:
         return False
 
 
+def open_file(path) -> bool:
+    """Show a file Iris made in the program this computer uses for it."""
+    try:
+        if IS_WIN:
+            os.startfile(str(path))
+            return True
+        proc = _run(["open" if IS_MAC else "xdg-open", str(path)])
+        return proc is not None and proc.returncode == 0
+    except Exception:
+        return False
+
+
 # --- is the app running? -----------------------------------------------------------------
 def app_running(script: str = "App.py") -> bool:
     try:

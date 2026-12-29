@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()  # reads .env in the current directory, if present
 
 # This version. Updates.py compares it with the newest release. x.y.z, or x.y.z-testN for a test build.
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 NAME = "Iris"                 # the assistant's name: used in the persona, the UI, notifications and the wake phrase
 USER_ADDRESS = "sir"          # how the assistant addresses you; "" to never address you
@@ -34,6 +34,8 @@ CANVAS_CHECK_HOUR = 7
 BRIEFING_WEEKDAY = 6
 BRIEFING_HOUR = 19
 
+# The program that runs the model: "ollama" or "lmstudio" (LmStudio.py). Picked in SETTINGS > Model.
+MODEL_APP = "ollama"
 # The model: change it here, or without editing code with IRIS_MODEL=qwen3:8b in .env
 MODEL = os.getenv("IRIS_MODEL") or os.getenv("JARVIS_MODEL") or "qwen3.5:9b"
 

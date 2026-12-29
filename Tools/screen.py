@@ -47,7 +47,7 @@ PROMPT = (
 
 _look_handler = None
 _notes = ""
-_vision_ok: dict[str, bool | None] = {}
+_vision_ok: dict[tuple, bool | None] = {}
 
 
 # A question about what is ON the screen (not about the screen itself: brightness, a cracked screen, screen time).
@@ -140,16 +140,15 @@ def _ask_permission() -> None:
 
 
 def model_sees(model: str | None = None) -> bool | None:
-    """Can the model read images? None if Ollama couldn't say."""
+    """Can the model read images? None if it isn't known."""
     model = model or Config.MODEL
-    if model not in _vision_ok:
+    if (known := (Config.MODEL_APP, model)) not in _vision_ok:
         try:
-            import ollama
-            caps = list(getattr(ollama.show(model), "capabilities", None) or [])
-            _vision_ok[model] = ("vision" in caps) if caps else None
+            caps = Llm.capabilities(model)
+            _vision_ok[known] = ("vision" in caps) if caps else None
         except Exception:
             return None
-    return _vision_ok[model]
+    return _vision_ok[known]
 
 
 def capture() -> bytes:
@@ -226,7 +225,7 @@ def look_at_screen(question: str = "") -> str:
     try:
         answer, notes = _ask_model(question, image)
     except Exception:
-        return "Error: The model couldn't look at the screen just now. Is Ollama running?"
+        return f"Error: The model couldn't look at the screen just now. Is {Llm.app_name()} running?"
     finally:
         del image
     _notes = notes

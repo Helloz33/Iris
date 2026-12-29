@@ -224,6 +224,19 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
 .tg-b[data-id]:hover{filter:brightness(1.35);z-index:1}.tg-b[data-id]:focus-visible,.trow:focus-visible{outline:1px solid var(--cy);outline-offset:1px}
 .trow[data-id]{cursor:pointer}.trow[data-id]:hover{background:rgba(34,211,238,.06)}
 #sx{z-index:35;background:rgba(2,4,8,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.pj-new{padding:16px;border-bottom:1px solid rgba(34,211,238,.15)}.pj-new [hidden]{display:none!important}.pj-new>label{display:block;font-size:12px;margin-bottom:6px}
+.pj-line{display:flex;gap:8px;flex-wrap:wrap}.pj-line .in{flex:1 1 260px;width:auto}.pj-new details{margin-top:10px}.pj-new summary,.pj-t summary{font-size:12px;color:var(--cy);cursor:pointer}
+.pj-new textarea{margin-top:8px;resize:vertical;line-height:1.5}.pj-help{margin-top:10px;font-size:11px;line-height:1.6;color:var(--dim);max-width:75ch}.pj-warn{color:var(--am)}
+.pj-stat{font-size:12px;line-height:1.5;color:var(--gr);margin-top:8px}.pj-stat:empty{display:none}.pj-stat.err{color:var(--rd)}
+.pj{padding:16px;border-bottom:1px solid rgba(34,211,238,.12)}.pj:last-child{border-bottom:0}.pj-none{padding:16px;font-size:12px;color:var(--dim);line-height:1.6}
+.pj-h{display:flex;gap:12px;align-items:baseline;justify-content:space-between}.pj-h h3{font-size:15px;line-height:1.4;overflow-wrap:anywhere;color:#e6fbff}
+.pj-b{font-size:10px;letter-spacing:.12em;color:var(--dim);white-space:nowrap}.pj[data-status=working] .pj-b{color:var(--cy)}.pj[data-status=done] .pj-b{color:var(--gr)}.pj[data-status=waiting] .pj-b,.pj[data-status=planned] .pj-b{color:var(--am)}
+.pj-note{font-size:12px;line-height:1.6;color:var(--dim);margin-top:4px;overflow-wrap:anywhere}
+.pj-bar{height:3px;background:rgba(34,211,238,.14);margin-top:12px;max-width:640px}.pj-bar i{display:block;height:100%;background:var(--cy);transition:width .4s}
+.pj-l{list-style:none;margin:12px 0 0;padding:0;max-width:640px}.pj-s{display:grid;grid-template-columns:18px 1fr auto;gap:8px;padding:5px 0;font-size:13px;line-height:1.5;color:var(--tx)}.pj-s.todo,.pj-s.skipped{color:var(--dim)}
+.pj-m{color:var(--gr);text-align:center}.pj-s.doing .pj-m{color:var(--cy)}.pj-s.failed .pj-m{color:var(--am);font-weight:700}.pj-src{font-size:11px;color:var(--dim)}
+.pj-e{display:grid;grid-template-columns:1fr 34px;gap:8px;margin-bottom:6px}.pj-t{margin-top:10px}.pj-t p{white-space:pre-wrap;font-size:12px;line-height:1.6;margin-top:8px;max-width:75ch;overflow-wrap:anywhere}
+.pj-f{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.pj-f .sp{flex:1}
 #sx [hidden]{display:none!important}
 .sx-box{width:100%;max-width:500px;max-height:calc(100vh - 32px);overflow-y:auto;padding:22px 24px}
 .sx-f{margin-top:14px}.sx-f>label,.sx-l{display:block;font-size:12px;color:var(--tx);margin-bottom:6px}
@@ -266,6 +279,21 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
 .wz-sum{display:grid;grid-template-columns:130px minmax(0,1fr);gap:6px 12px;font-size:12px}.wz-sum dt{color:var(--dim)}.wz-sum dd{margin:0;overflow-wrap:anywhere}
 .schl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:9px 0}
 .schl input[type=time]{width:auto;padding:5px 6px;color-scheme:dark}.schl .to{font-size:11px;color:var(--dim)}
+/* V1.1: the list of events from an outside calendar */
+#cal{z-index:36;background:rgba(2,4,8,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#cal [hidden]{display:none!important}
+.cal-box{width:100%;max-width:640px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;padding:22px 24px}
+.cal-p{font-size:12px;color:var(--dim);line-height:1.6;margin:6px 0 12px}
+.cal-list{overflow-y:auto;min-height:60px;border:1px solid rgba(34,211,238,.16);background:rgba(0,0,0,.28)}
+.cal-r{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid rgba(34,211,238,.1);cursor:pointer}
+.cal-r:last-child{border-bottom:0}.cal-r.no{cursor:default}.cal-r.no b{color:var(--dim)}
+.cal-r input{accent-color:#22d3ee;width:16px;height:16px;margin-top:1px;flex:none}
+.cal-r input:focus-visible{outline:1px solid var(--cy);outline-offset:2px}
+.cal-t{flex:1;min-width:0}.cal-t b{display:block;font-weight:500;color:#e6fbff;font-size:13px;overflow-wrap:anywhere}
+.cal-t span{display:block;font-size:11.5px;color:var(--dim);margin-top:3px;line-height:1.5}.cal-t .bad{color:var(--am)}
+.cal-k{flex:none;font-size:9.5px;letter-spacing:.12em;padding:3px 7px;border:1px solid rgba(34,211,238,.4);color:var(--cy)}
+.cal-k.changed{border-color:rgba(251,191,36,.5);color:var(--am)}.cal-k.gone{border-color:rgba(248,113,113,.5);color:var(--rd)}
+.cal-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:11.5px;color:var(--dim)}
 @media(max-width:560px){.wz-box{padding:20px 16px}.wz-sum{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.wz-bar span{transition:none}}
 </style>
@@ -283,6 +311,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
     <button class="tab" data-view="log"><i data-lucide="scroll-text" class="w-4 h-4"></i>LOG BOOK</button>
     <button class="tab" data-view="sched"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>SCHEDULE</button>
     <button class="tab" data-view="notes"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>REMINDERS</button>
+    <button class="tab" data-view="proj"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M4 17a2 2 0 0 1 2-2h13M9 7h6"/></svg>PROJECTS</button>
     <button class="tab" data-view="mem"><i data-lucide="brain" class="w-4 h-4"></i>MEMORY</button>
     <button class="tab" data-view="set"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>SETTINGS</button>
   </nav>
@@ -405,6 +434,20 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
     <div class="px-4 pb-4 micro">ASK __NAME_UP__: "REMIND ME TO ..." // "DON'T LET ME FORGET ..." // "CROSS OFF ..." // CLICK A BOX TO TICK IT</div>
   </div>
 </section>
+<section id="v-proj" class="hidden p-3">
+  <div class="glass">
+    <div class="p-4 border-b border-cyan-400/15"><div class="font-orb tracking-[.2em] text-cyan-300">PROJECTS</div><div class="micro">WORKS_WHILE_YOU_DONT // 0x91</div></div>
+    <form id="pjNew" class="pj-new">
+      <label for="pjTopic">New study guide</label>
+      <div class="pj-line"><input class="in" id="pjTopic" maxlength="160" autocomplete="off" placeholder="Topic, e.g. photosynthesis and cell respiration"><button class="btn solid" id="pjGo" type="submit">MAKE A PLAN</button></div>
+      <details><summary>Add your own notes (optional)</summary><textarea class="in" id="pjNotes" rows="6" maxlength="6000" aria-label="Your notes" placeholder="Paste class notes or the teacher's list of what is on the test. The guide will follow them."></textarea></details>
+      <p class="pj-help">__NAME__ makes a plan first and starts only when you press START. It takes about 5 to 10 minutes, and you can keep talking to __NAME__ meanwhile.</p>
+      <p class="pj-help pj-warn" id="pjWeb" hidden>There is no web search key yet, so guides are written without web sources. Add one in SETTINGS &gt; Model &amp; keys for better guides.</p>
+      <p class="pj-stat" id="pjStat" role="status"></p>
+    </form>
+    <div id="pjRows"></div>
+  </div>
+</section>
 <section id="v-mem" class="hidden p-3">
   <div class="glass">
     <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/15">
@@ -475,6 +518,8 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
 
       <form class="scard" id="sc-model" data-card="model" novalidate>
         <div class="shead"><span class="sh-t">MODEL &amp; KEYS</span><span class="micro">ENGINE // 0xE4</span></div>
+        <div class="field"><label for="s-app">Runs with</label>
+          <div><select class="in" id="s-app"><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select><small>The program on this computer that runs the AI model. Your memories and schedule stay the same with either one.</small></div></div>
         <div class="field"><label for="s-model">Model</label>
           <div><select class="in" id="s-model"></select><small id="s-model-note">Models installed in Ollama. Only ones that can use tools can be picked.</small></div></div>
         <div class="field"><label for="s-key">Web search key</label>
@@ -497,6 +542,16 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
         <div class="sfoot"><span class="sstat" id="st-canvas" role="status"></span><span class="sbtns"><button type="button" class="btn" id="s-canvas-test">TEST</button><button class="btn solid" type="submit">SAVE</button></span></div>
       </form>
 
+      <form class="scard" id="sc-calendar" data-card="calendar" novalidate>
+        <div class="shead"><span class="sh-t">CALENDAR</span><span class="micro">GOOGLE_CALENDAR // 0xEA</span></div>
+        <p class="sdesc">Copy events from Google Calendar into Iris's schedule. You pick which ones from a list. It only goes one way: Iris never changes your Google Calendar. Say "check my Google Calendar" any time; she also checks once each morning.</p>
+        <div class="field"><label for="s-cal-link">Private link</label>
+          <div><input class="in" id="s-cal-link" type="password" autocomplete="off" spellcheck="false" placeholder="paste the link"><small id="s-cal-note"></small>
+          <button type="button" class="linkbtn" id="s-cal-del" hidden>Remove saved link</button></div></div>
+        <small id="s-cal-info"></small> <button type="button" class="linkbtn" id="s-cal-again" hidden>Offer the skipped ones again</button>
+        <div class="sfoot"><span class="sstat" id="st-calendar" role="status"></span><span class="sbtns"><button type="button" class="btn" id="s-cal-check">CHECK NOW</button><button class="btn solid" type="submit">SAVE</button></span></div>
+      </form>
+
       <form class="scard" id="sc-school" data-card="school" novalidate>
         <div class="shead"><span class="sh-t">SCHOOL</span><span class="micro">TIMETABLE // 0xE7</span></div>
         <p class="sdesc">Your school days and hours. Iris never plans study time during school, and fits everything else around it. Clubs and sports are separate events: add them by talking, like "add robotics Mondays 3 to 5 pm".</p>
@@ -509,9 +564,19 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
         <div class="sfoot"><span class="sstat" id="st-school" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
       </form>
 
+      <form class="scard" id="sc-daily" data-card="daily" novalidate>
+        <div class="shead"><span class="sh-t">SLEEP &amp; DINNER</span><span class="micro">PROTECTED // 0xEB</span></div>
+        <p class="sdesc">Iris never puts anything on these times, every day of the week.</p>
+        <div class="flabel" style="padding-top:4px">Sleep</div>
+        <div class="schl"><input class="in" type="time" id="s-sleep-a" aria-label="Sleep from"><span class="to">to</span><input class="in" type="time" id="s-sleep-b" aria-label="Sleep until"></div>
+        <div class="field"><span class="flabel" id="l-dinner">Keep time for dinner</span><div><button type="button" class="sw" role="switch" aria-checked="true" id="s-dinner" aria-labelledby="l-dinner"><i></i></button></div></div>
+        <div class="schl" id="s-dinner-row"><input class="in" type="time" id="s-dinner-a" aria-label="Dinner from"><span class="to">to</span><input class="in" type="time" id="s-dinner-b" aria-label="Dinner until"></div>
+        <div class="sfoot"><span class="sstat" id="st-daily" role="status"></span><button class="btn solid" type="submit">SAVE</button></div>
+      </form>
+
       <div class="scard">
         <div class="shead"><span class="sh-t">SETUP</span><span class="micro">FIRST_START // 0xE8</span></div>
-        <p class="sdesc">Go through the first-start setup again: your name, voice, home town, school, the model for this computer, and optional connections. Everything it asks can also be changed right here in SETTINGS.</p>
+        <p class="sdesc">Go through the first-start setup again: your name, voice, home town, school, sleep and dinner, the model for this computer, and optional connections. Everything it asks can also be changed right here in SETTINGS.</p>
         <div class="sfoot"><span class="sstat"></span><button type="button" class="btn" id="b-setup">RUN SETUP AGAIN</button></div>
       </div>
 
@@ -575,6 +640,17 @@ body::after{content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;b
   </div>
 </div>
 
+<div id="cal" class="hidden fixed inset-0 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+  <div class="glass cal-box">
+    <div class="wz-h" id="calTitle" style="margin-bottom:0">Copy from your calendar</div>
+    <p class="cal-p" id="calText"></p>
+    <div class="cal-top" id="calTop"><span id="calCount" role="status"></span><button type="button" class="linkbtn" id="calAll">Untick all</button></div>
+    <div class="cal-list" id="calList"></div>
+    <p class="cal-p" id="calLeft" style="margin-bottom:0"></p>
+    <div class="sx-stat" id="calStat" role="status"></div>
+    <div class="sx-foot"><button type="button" class="btn" id="calClose">NOT NOW</button><span class="sp"></span><button type="button" class="btn solid" id="calGo">COPY</button></div>
+  </div>
+</div>
 <div id="sx" class="hidden fixed inset-0 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="sxTitle">
   <form class="glass sx-box" id="sxForm" novalidate>
     <div class="micro mb-2" id="sxTag">SCHEDULE_EDIT // 0x82</div>
@@ -782,6 +858,55 @@ function renderNotes(m){
   $('#noteDone').innerHTML=done.map(row).join('');$('#noteDoneWrap').classList.toggle('hidden',!done.length);
   $('#noteUp').innerHTML=m.upcoming.length?m.upcoming.map(u=>`<div class="row"><span>${esc(u.title)}</span><span style="color:var(--dim)">${esc(u.when)} &middot; ${esc(u.lead)} MIN BEFORE</span></div>`).join(''):'<span style="color:var(--dim)">NOTHING SCHEDULED THAT NEEDS A REMINDER</span>';
 }
+const PJ={planning:'PLANNING',planned:'PLAN READY',working:'WORKING',waiting:'NEEDS YOU',paused:'PAUSED',stopped:'STOPPED',done:'DONE'},pjSeen={};
+function renderProj(m){
+  $('#pjWeb').hidden=m.web;
+  const box=$('#pjRows'),ids=m.rows.map(p=>p.id);
+  $$('#pjRows .pj').forEach(c=>{if(!ids.includes(c.dataset.id)){delete pjSeen[c.dataset.id];c.remove()}});
+  const none=$('#pjRows .pj-none');if(none)none.remove();
+  if(!m.rows.length){box.innerHTML='<div class="pj-none">No projects yet. Type a topic above, or say "make a study guide on" and the topic.</div>';return}
+  m.rows.forEach((p,i)=>{
+    const key=JSON.stringify(p);let c=$$('#pjRows .pj').find(x=>x.dataset.id===p.id);
+    if(c&&pjSeen[p.id]===key){if(box.children[i]!==c)box.insertBefore(c,box.children[i]||null);return}   // unchanged: keep what is being typed in it
+    pjSeen[p.id]=key;
+    if(!c){c=document.createElement('article');c.className='pj';c.dataset.id=p.id}
+    const had=c.contains(document.activeElement)?document.activeElement.dataset.pj:'';
+    c.dataset.status=p.status;c.innerHTML=projCard(p);
+    if(box.children[i]!==c)box.insertBefore(c,box.children[i]||null);
+    if(had){const b=c.querySelector('[data-pj="'+had+'"]')||c.querySelector('[data-pj]');if(b)b.focus()}
+  });
+}
+function projCard(p){
+  const done=p.steps.filter(s=>s.status==='done'||s.status==='skipped').length,edit=p.status==='planned',b=(what,text,cls='')=>`<button class="btn ${cls}" data-pj="${what}">${text}</button>`;
+  const mark={done:'&#10003;',doing:'&#9656;',failed:'!',skipped:'&#8211;',todo:''},say={done:'done',doing:'being written',failed:'needs you',skipped:'left out',todo:'not started'};
+  const rows=p.steps.map(s=>edit&&s.kind==='part'
+    ?`<li class="pj-e"><input class="in" data-q="${esc(s.question)}" data-was="${esc(s.title)}" value="${esc(s.title)}" maxlength="80" aria-label="Part title"><button class="ndel" type="button" data-pj="drop" aria-label="Remove this part: ${esc(s.title)}">&#10005;</button></li>`
+    :`<li class="pj-s ${esc(s.status)}"><span class="pj-m" role="img" aria-label="${say[s.status]||''}">${mark[s.status]||''}</span><span>${esc(s.title)}</span><span class="pj-src">${s.kind==='part'&&s.sources?esc(s.sources)+(s.sources===1?' source':' sources'):''}</span></li>`).join('');
+  const bad=p.steps.find(s=>s.status==='failed');
+  const acts={planned:b('start','START','solid')+b('add','+ PART'),working:b('pause','PAUSE')+b('stop','STOP','danger'),planning:b('stop','STOP','danger'),
+    paused:b('start','CONTINUE','solid')+b('stop','STOP','danger'),stopped:p.steps.length?b('start','CONTINUE'):'',
+    waiting:b('retry','TRY AGAIN','solid')+(bad&&bad.text?b('keep','KEEP IT ANYWAY'):'')+b('skip','LEAVE IT OUT')+b('stop','STOP','danger'),done:''}[p.status]||'';
+  return `<div class="pj-h"><h3>${esc(p.topic)}</h3><span class="pj-b">${PJ[p.status]||esc(p.status)}</span></div>
+    <p class="pj-note">${esc(p.note)}</p>
+    ${p.steps.length&&!edit?`<div class="pj-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.steps.length}" aria-valuenow="${done}" aria-label="Steps done"><i style="width:${Math.round(100*done/p.steps.length)}%"></i></div>`:''}
+    ${rows?`<ol class="pj-l">${rows}</ol>`:''}
+    ${bad&&bad.text?`<details class="pj-t"><summary>Read what was written</summary><p>${esc(bad.text)}</p></details>`:''}
+    <div class="pj-f">${p.file?b('open','OPEN THE GUIDE','solid'):''}${acts}<span class="sp"></span>${p.status==='working'||p.status==='planning'?'':b('remove','REMOVE')}</div>`;
+}
+function projSaid(m){$('#pjGo').disabled=false;const s=$('#pjStat');s.textContent=m.text;s.classList.toggle('err',!m.ok);clearTimeout(projSaid.t);if(m.ok)projSaid.t=setTimeout(()=>{s.textContent=''},8000);if(m.ok&&m.new){$('#pjTopic').value='';$('#pjNotes').value=''}}
+$('#pjNew').onsubmit=e=>{e.preventDefault();const t=$('#pjTopic').value.trim();if(!t){$('#pjTopic').focus();return}$('#pjGo').disabled=true;$('#pjStat').textContent='';send({type:'project_new',topic:t,notes:$('#pjNotes').value})};
+$('#pjRows').onclick=e=>{
+  const b=e.target.closest('[data-pj]');if(!b)return;const c=b.closest('.pj'),id=c.dataset.id,what=b.dataset.pj;
+  if(what==='drop'){b.closest('li').remove();return}
+  if(what==='add'){const l=c.querySelectorAll('.pj-e');if(l.length>=6){projSaid({ok:false,text:'A guide has at most 6 parts.'});return}
+    const li=document.createElement('li');li.className='pj-e';li.innerHTML='<input class="in" data-q="" maxlength="80" aria-label="Part title" placeholder="What should this part cover?"><button class="ndel" type="button" data-pj="drop" aria-label="Remove this part">&#10005;</button>';
+    l.length?l[l.length-1].after(li):c.querySelector('.pj-l').prepend(li);li.firstChild.focus();return}
+  if(what==='open'){send({type:'project_open',id});return}
+  if(what==='remove'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='SURE?';b.classList.add('danger');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='REMOVE';b.classList.remove('danger')}},4000);return}
+  const m={type:'project_act',id,what};
+  if(what==='start'&&c.dataset.status==='planned')m.parts=[...c.querySelectorAll('.pj-e .in')].filter(i=>i.value.trim()).map(i=>({title:i.value.trim(),question:i.value===i.dataset.was?i.dataset.q:c.querySelector('h3').textContent+': '+i.value.trim()}));
+  b.disabled=true;setTimeout(()=>{b.disabled=false},1500);send(m);
+};
 let lastSched=null;
 const HH=44,mins=t=>{const [a,b]=String(t).split(':');return (+a)*60+(+b)},ampm=h=>(h%24===0?'12 AM':h%24<12?(h%12||12)+' AM':h%24===12?'12 PM':(h%12)+' PM');
 function drawGrid(m){
@@ -880,6 +1005,11 @@ function on(m){
     case 'settings_saved':if(!wizSaved(m))settingsSaved(m);break;
     case 'setup_info':wizInfo(m);break;
     case 'pull':wizPull(m);break;
+    case 'calendar_checked':stat('calendar',m.text,m.ok?'ok':'err');break;
+    case 'calendar_list':calOpen(m);break;
+    case 'calendar_applied':calDone(m);break;
+    case 'projects':renderProj(m);break;
+    case 'project_said':projSaid(m);break;
     case 'canvas_test':stat('canvas',m.text,m.ok?'ok':'err');break;
     case 'update':updatePaint(m);break;
     case 'screen_look':screenLook();break;
@@ -905,11 +1035,13 @@ $$('[data-view]').forEach(b=>b.onclick=()=>{
   $('#v-mem').classList.toggle('hidden',b.dataset.view!=='mem');
   $('#v-sched').classList.toggle('hidden',b.dataset.view!=='sched');
   $('#v-notes').classList.toggle('hidden',b.dataset.view!=='notes');
+  $('#v-proj').classList.toggle('hidden',b.dataset.view!=='proj');
   $('#v-set').classList.toggle('hidden',b.dataset.view!=='set');
   if(b.dataset.view==='set'){$('#setLoad').textContent='LOADING...';send({type:'get_settings'})}
   if(b.dataset.view==='sched')send({type:'list_schedule',start:schedStart});
   if(b.dataset.view==='mem')send({type:'list_memories'});
   if(b.dataset.view==='notes')send({type:'list_notes'});
+  if(b.dataset.view==='proj')send({type:'list_projects'});
 });
 $('#schedPrev').onclick=()=>shiftWeek(-1);$('#schedNext').onclick=()=>shiftWeek(1);$('#schedToday').onclick=()=>send({type:'list_schedule'});
 $('#memRefresh').onclick=()=>send({type:'list_memories'});
@@ -929,7 +1061,7 @@ $('#b-diag').onclick=()=>{vis($('#diag'),true);send({type:'diagnostics'});$('#dg
 $('#dgAgain').onclick=()=>{$('#dgAgain').disabled=true;send({type:'diagnostics'})};
 $('#dgClose').onclick=()=>vis($('#diag'),false);$('#dgCopy').onclick=copyReport;
 $('#yes').onclick=()=>answer(true);$('#no').onclick=()=>answer(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!askId)sxClose();answer(false);vis($('#diag'),false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!askId){sxClose();if(cal)calClose()}answer(false);vis($('#diag'),false)}});
 $('#b-off').onclick=()=>{send({type:'stop'});vis($('#off'),true);$('#reboot').focus()};
 $('#reboot').onclick=()=>vis($('#off'),false);
 $('#quit').onclick=()=>{send({type:'quit'});$('#offMsg').textContent='__NAME_UP__ HAS QUIT. YOU CAN CLOSE THIS WINDOW.'};
@@ -962,10 +1094,7 @@ function renderSettings(m){setData=m;const v=m.values;$('#setLoad').textContent=
   $('#s-wmodel').innerHTML=hm.map(x=>`<option value="${esc(x.name)}"${x.name===v.whisper_model?' selected':''}>${esc(x.name)} (${esc(x.size)}${x.downloaded?', downloaded':''})${x.name===(m.defaults.whisper_model||'')?' (default)':''}</option>`).join('');
   $('#s-hearing-note').textContent=(v.hearing||'local')==='local'?'What you say stays on this computer. If the model isn\'t ready, Google hears that phrase instead.':'What you say is sent to Google to be turned into text.';
   $('#s-voice-note').textContent=vs.length?vs.length+' voices installed on this computer.':'This computer did not list its voices; the automatic choice is used.';
-  const ms=m.models||[],msel=$('#s-model'),envm=m.env_model;
-  msel.innerHTML=`<option value="">Default (${esc(envm)})</option>`+ms.map(x=>`<option value="${esc(x.name)}"${x.name===v.model?' selected':''}${x.tools===false?' disabled':''}>${esc(x.name)}${x.tools===false?'  (cannot use tools)':x.vision?'  (tools + vision)':''}</option>`).join('');
-  if(v.model&&!ms.some(x=>x.name===v.model))msel.insertAdjacentHTML('beforeend',`<option value="${esc(v.model)}" selected>${esc(v.model)} (not found)</option>`);
-  $('#s-model-note').textContent=ms.length?`In use: ${m.model_in_use}. Only models that can use tools can be picked.`:'Ollama is not running, so the installed models cannot be listed. Start Ollama and reopen this tab.';
+  $('#s-app').value=v.model_app||'ollama';modelPaint();
   const k=m.key;$('#s-key').value='';
   $('#s-key').placeholder=k.saved?'saved key ending in '+k.ends:k.from_env?'from .env, ending in '+k.ends:'tvly-...';
   $('#s-key-note').textContent=k.saved?'A key is saved. Type a new one to replace it.':k.from_env?'Using the key from your .env file. A key saved here replaces it.':'Free at tavily.com. Without a key everything works except web search.';
@@ -978,13 +1107,24 @@ function renderSettings(m){setData=m;const v=m.values;$('#setLoad').textContent=
   $('#s-canvas-token').placeholder=cv.token_saved?'saved token ending in '+cv.ends:'paste a token';
   $('#s-canvas-note').textContent=cv.token_saved?'A token is saved. Paste a new one to replace it.':"In Canvas: Account > Settings > New Access Token. It's saved on this computer only and never shown again.";
   $('#s-canvas-del').hidden=!cv.token_saved;
-  schoolPaint(m.school);swSet($('#s-updcheck'),v.update_check);
+  const cl=m.calendar||{};$('#s-cal-link').value='';$('#s-cal-link').placeholder=cl.saved?'saved link to '+cl.site:'paste the link';
+  $('#s-cal-note').textContent=(cl.saved?'A link is saved. Paste a new one to replace it. ':'')+'In Google Calendar on a computer: Settings > your calendar > Integrate calendar > "Secret address in iCal format". It works like a password, so never share it.';
+  $('#s-cal-del').hidden=!cl.saved;$('#s-cal-check').disabled=!cl.saved;$('#s-cal-again').hidden=!(cl.saved&&cl.skipped);
+  $('#s-cal-info').textContent=cl.saved&&cl.last_check?`Last checked ${cl.last_check}. ${cl.copied} copied${cl.waiting?`, ${cl.waiting} waiting for you`:''}.`:'';
+  dailyPaint(m.daily);schoolPaint(m.school);swSet($('#s-updcheck'),v.update_check);
   $('#setWhere').textContent='SAVED IN '+m.file+' // KEYS IN '+(m.keys_in||'settings.json').toUpperCase()+' // NEVER UPLOADED';
 }
+function modelPaint(){const m=setData,v=m.values,lm=$('#s-app').value==='lmstudio',st=m.lm||{},ms=(lm?st.models:m.models)||[],msel=$('#s-model'),cur=lm?v.lm_model:v.model;
+  msel.innerHTML=(lm?(cur?'':'<option value="">Pick for me</option>'):`<option value="">Default (${esc(m.env_model)})</option>`)+ms.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}${x.tools===false?' disabled':''}>${esc(x.name)}${x.tools===false?'  (cannot use tools)':x.vision?'  (tools + vision)':''}</option>`).join('');
+  if(cur&&!ms.some(x=>x.name===cur))msel.insertAdjacentHTML('beforeend',`<option value="${esc(cur)}" selected>${esc(cur)} (not found)</option>`);
+  $('#s-model-note').textContent=lm?(st.running?(ms.some(x=>x.tools)?'Models downloaded in LM Studio. Only ones that can use tools can be picked.':'LM Studio has no model that can use tools yet. Download one there, like Qwen3.5 9B, then reopen this tab.'):(st.error||'LM Studio is not answering.')+' Then reopen this tab.')
+    :ms.length?(v.model_app==='lmstudio'?'Models installed in Ollama. Only ones that can use tools can be picked.':`In use: ${m.model_in_use}. Only models that can use tools can be picked.`):'Ollama is not running, so the installed models cannot be listed. Start Ollama and reopen this tab.'}
+$('#s-app').onchange=modelPaint;
 function saveCard(card,changes){setCard=card;stat(card,'Saving...');send({type:'save_settings',changes})}
 function settingsSaved(m){const card=setCard||'general';
   if(!m.ok){stat(card,m.error,'err');return}
   stat(card,m.notes&&m.notes.length?m.notes.join(' '):'Saved.',m.notes&&m.notes.length?'note':'ok');
+  if(card==='calendar'&&calNew){calNew=false;stat('calendar','Saved. Reading your calendar...');send({type:'calendar_check'})}
   if((m.changed||[]).includes('name'))setTimeout(()=>location.reload(),2200);
 }
 function applyScreen(on){document.body.classList.toggle('screen-on',!!on)}
@@ -1007,11 +1147,41 @@ $('#s-name').addEventListener('input',()=>{$('#s-wake').textContent=$('#s-name')
 $('#s-auto').onclick=()=>swSet($('#s-auto'),!swOn($('#s-auto')));
 $('#sc-voice').addEventListener('submit',e=>{e.preventDefault();const ch={voice:$('#s-voice').value,hearing:$('#s-hearing').value};if($('#s-wmodel').value)ch.whisper_model=$('#s-wmodel').value;saveCard('voice',ch)});
 $('#s-preview').onclick=()=>{send({type:'preview_voice',voice:$('#s-voice').value});stat('voice','Playing a sample...')};
-$('#sc-model').addEventListener('submit',e=>{e.preventDefault();const ch={model:$('#s-model').value,model_idle_minutes:Number($('#s-idle').value)},k=$('#s-key').value.trim();if(k)ch.tavily_key=k;saveCard('model',ch)});
+$('#sc-model').addEventListener('submit',e=>{e.preventDefault();const lm=$('#s-app').value==='lmstudio',ch={model_app:$('#s-app').value,[lm?'lm_model':'model']:$('#s-model').value,model_idle_minutes:Number($('#s-idle').value)},k=$('#s-key').value.trim();if(k)ch.tavily_key=k;saveCard('model',ch)});
 $('#s-key-del').onclick=()=>saveCard('model',{tavily_key:''});
 $('#sc-canvas').addEventListener('submit',e=>{e.preventDefault();const ch={canvas_url:$('#s-canvas-url').value.trim()},t=$('#s-canvas-token').value.trim();if(t)ch.canvas_token=t;saveCard('canvas',ch)});
 $('#s-canvas-del').onclick=()=>saveCard('canvas',{canvas_token:''});
 $('#s-canvas-test').onclick=()=>{stat('canvas','Checking Canvas...');send({type:'canvas_test'})};
+let calNew=false,cal=null;
+$('#sc-calendar').addEventListener('submit',e=>{e.preventDefault();const t=$('#s-cal-link').value.trim();if(!t){stat('calendar','Paste the link first.','err');return}calNew=true;saveCard('calendar',{calendar_link:t})});
+$('#s-cal-del').onclick=()=>saveCard('calendar',{calendar_link:''});
+$('#s-cal-check').onclick=()=>{stat('calendar','Reading your calendar...');send({type:'calendar_check'})};
+$('#s-cal-again').onclick=()=>{stat('calendar','Reading your calendar...');send({type:'calendar_again'})};
+/* The list: cal.rows from the server; only the ticked keys go back. */
+function calOpen(m){const on=!$('#cal').classList.contains('hidden');cal={rows:m.rows||[],sure:false,busy:false};
+  $('#calTitle').textContent='Copy from '+(m.site||'your calendar');
+  $('#calText').textContent='Ticked events are copied into your schedule. The ones you leave unticked are not offered again, unless you ask for them in SETTINGS.';
+  $('#calList').innerHTML=cal.rows.map((r,i)=>`<label class="cal-r${r.trouble?' no':''}"><input type="checkbox" data-i="${i}"${r.trouble?' disabled':' checked'}>
+    <span class="cal-t"><b>${esc(r.title)}</b><span>${esc(r.when)}</span>${r.before?`<span>Before: ${esc(r.before)}</span>`:''}${r.note?`<span>${esc(r.note[0].toUpperCase()+r.note.slice(1))}.</span>`:''}${r.trouble?`<span class="bad">${esc(r.trouble)}. Move one of them, then check again.</span>`:''}</span>
+    <span class="cal-k ${r.what==='new'?'':r.what}">${{new:'NEW',changed:'CHANGED',gone:'CANCELLED'}[r.what]||''}</span></label>`).join('');
+  $('#calLeft').textContent=[m.more?`${m.more} more come after these.`:'',m.left_out||''].join(' ').trim();
+  $('#calList').hidden=$('#calTop').hidden=$('#calText').hidden=!cal.rows.length;calStat(cal.rows.length?'':'Nothing to copy.');calCount();vis($('#cal'),true);if(!on)setTimeout(()=>$(cal.rows.length?'#calGo':'#calClose').focus(),30)}
+function calStat(t,k){const s=$('#calStat');s.textContent=t||'';s.className='sx-stat'+(k?' '+k:'')}
+function calPicked(){return $$('#calList input:checked').map(x=>cal.rows[+x.dataset.i].key)}
+function calCount(){const n=calPicked().length,all=$$('#calList input:not(:disabled)').length;$('#calCount').textContent=`${n} of ${all} ticked`;$('#calAll').textContent=n?'Untick all':'Tick all';
+  $('#calGo').hidden=!all;$('#calGo').textContent=cal.sure?'DO IT ANYWAY':!n?'SKIP THESE':cal.rows.every(r=>r.what==='new')?'COPY':'APPLY'}
+function calClose(){cal=null;vis($('#cal'),false)}
+$('#calList').addEventListener('change',()=>{cal.sure=false;calStat('');calCount()});
+$('#calAll').onclick=()=>{const on=!calPicked().length;$$('#calList input:not(:disabled)').forEach(x=>{x.checked=on});cal.sure=false;calCount()};
+$('#calClose').onclick=calClose;
+$('#calGo').onclick=()=>{if(!cal||cal.busy)return;cal.busy=true;$('#calGo').disabled=true;calStat('Copying...');send({type:'calendar_apply',keys:calPicked(),skip:!cal.sure,sure:cal.sure})};
+function calDone(m){$('#calGo').disabled=false;if(!cal)return;
+  if(m.ok){calClose();toast(m.text);return}
+  calOpen(m.list||{rows:[]});cal.sure=!!m.ask;calStat(m.text,m.ask?'ask':'err');calCount()}
+function dailyPaint(d){if(!d)return;$('#s-sleep-a').value=d.sleep_from;$('#s-sleep-b').value=d.sleep_to;swSet($('#s-dinner'),d.dinner);$('#s-dinner-a').value=d.dinner_start;$('#s-dinner-b').value=d.dinner_end;$('#s-dinner-row').style.display=d.dinner?'':'none'}
+$('#s-dinner').onclick=()=>{const on=!swOn($('#s-dinner'));swSet($('#s-dinner'),on);$('#s-dinner-row').style.display=on?'':'none';stat('daily','Not saved yet.','note')};
+$('#sc-daily').addEventListener('change',()=>stat('daily','Not saved yet.','note'));
+$('#sc-daily').addEventListener('submit',e=>{e.preventDefault();saveCard('daily',{daily:{sleep_from:$('#s-sleep-a').value,sleep_to:$('#s-sleep-b').value,dinner:swOn($('#s-dinner')),dinner_start:$('#s-dinner-a').value,dinner_end:$('#s-dinner-b').value}})});
 $('#s-free').onclick=()=>{stat('model','Freeing the model\'s memory...');setCard='model';send({type:'free_model'})};
 $('#s-quiet').onclick=()=>{const on=!swOn($('#s-quiet'));swSet($('#s-quiet'),on);setCard='quiet';send({type:'set_quiet',on})};
 $('#qhAdd').onclick=()=>{const list=qhRead();if(list.length>=6){stat('quiet','At most 6 quiet-hour windows.','err');return}
@@ -1110,20 +1280,23 @@ $('#b-update').onclick=()=>{if(upd.cannot){send({type:'open_release_page'});retu
 $('#s-updcheck').onclick=()=>{const on=!swOn($('#s-updcheck'));swSet($('#s-updcheck'),on);saveCard('update',{update_check:on})};
 $('#updChip').onclick=()=>{$('[data-view="set"]').click();setTimeout(()=>$('#sc-update').scrollIntoView({block:'center'}),60)};
 
-const WZ_STEPS=['hello','voice','home','school','brain','extras','done'];
+const WZ_STEPS=['hello','voice','home','school','day','brain','extras','done'];
 let wz=null;
 function wizOpen(){wz={step:0,info:null,v:{},pull:null,picked:'',error:''};vis($('#wiz'),true);wizPaint();send({type:'setup_info'})}
 function wizClose(){wz=null;vis($('#wiz'),false)}
 function wizInfo(m){if(!wz)return;wz.info=m;const v=m.values||{},sc=m.school;
   if(!wz.v.seen)Object.assign(wz.v,{seen:true,user_address:v.user_address||'',name:v.name||'Iris',voice:v.voice||'',home_place:v.home_place||'',
-    school:sc||{days:['MO','TU','WE','TH','FR'],start:'07:30',end:'14:15'},school_on:true,canvas_url:v.canvas_url||'',canvas_token:'',tavily_key:''});
+    school:sc||{days:['MO','TU','WE','TH','FR'],start:'07:30',end:'14:15'},school_on:true,daily:m.daily||{sleep_from:'23:00',sleep_to:'06:30',dinner:true,dinner_start:'18:00',dinner_end:'18:45'},calendar_link:'',canvas_url:v.canvas_url||'',canvas_token:'',tavily_key:''});
+  if(!wz.app)wz.app=v.model_app==='lmstudio'||(!(m.ollama||{}).running&&(m.lm||{}).running)?'lmstudio':'ollama';
+  if(!wz.lmPicked)wz.lmPicked=v.lm_model||(((m.lm||{}).models||[]).find(x=>x.tools)||{}).name||'';
   if(!wz.picked){const have=((m.ollama||{}).models||[]).map(x=>x.name);wz.picked=have.includes(v.model)?v.model:m.recommend.model}
   wizPaint()}
 function wizKeep(){if(!wz)return;const f=id=>{const el=$('#'+id);return el?el.value:null},set=(k,id)=>{const x=f(id);if(x!==null)wz.v[k]=x.trim()};
-  set('user_address','wz-addr');set('name','wz-name');set('home_place','wz-place');set('canvas_url','wz-curl');set('canvas_token','wz-ctok');set('tavily_key','wz-key');
+  set('user_address','wz-addr');set('name','wz-name');set('home_place','wz-place');set('canvas_url','wz-curl');set('canvas_token','wz-ctok');set('tavily_key','wz-key');set('calendar_link','wz-cal');
+  if($('#wz-sa'))wz.v.daily={sleep_from:$('#wz-sa').value,sleep_to:$('#wz-sb').value,dinner:swOn($('#wz-dn')),dinner_start:$('#wz-da').value,dinner_end:$('#wz-db').value};
   if($('#wz-voice'))wz.v.voice=$('#wz-voice').value;
   if($('#wz-days')){wz.v.school={days:daysRead($('#wz-days')),start:$('#wz-ss').value,end:$('#wz-se').value};wz.v.school_on=wz.v.school.days.length>0}
-  if($('#wz-model'))wz.picked=$('#wz-model').value}
+  if($('#wz-model'))wz.picked=$('#wz-model').value;if($('#wz-lmmodel'))wz.lmPicked=$('#wz-lmmodel').value}
 function wizModelRow(name,label,installed){return `<option value="${esc(name)}"${name===wz.picked?' selected':''}>${esc(label)}${installed?' (downloaded)':''}</option>`}
 function wizPaint(){if(!wz)return;const st=WZ_STEPS[wz.step],m=wz.info,v=wz.v,n=WZ_STEPS.length;
   $('#wzTag').textContent=`SETUP // STEP ${wz.step+1} OF ${n}`;
@@ -1148,8 +1321,18 @@ function wizPaint(){if(!wz)return;const st=WZ_STEPS[wz.step],m=wz.info,v=wz.v,n=
     <div class="wz-f"><span class="flabel">Days and hours</span><div class="wz-row"><div id="wz-days" style="display:flex;gap:3px" role="group" aria-label="School days"></div>
     <input class="in" type="time" id="wz-ss" value="${esc(sc.start)}" aria-label="School starts"><span class="micro">TO</span><input class="in" type="time" id="wz-se" value="${esc(sc.end)}" aria-label="School ends"></div>
     <small>Clubs and sports come later: just tell me, like "add robotics Mondays 3 to 5 pm".</small></div>`}
+  else if(st==='day'){const d=v.daily;h=`<div class="wz-h" id="wzTitle">Sleep and dinner</div>
+    <p class="wz-p">I never put anything on these times.</p>
+    <div class="wz-f"><span class="flabel">Sleep</span><div class="wz-row"><input class="in" type="time" id="wz-sa" value="${esc(d.sleep_from)}" aria-label="Sleep from"><span class="micro">TO</span><input class="in" type="time" id="wz-sb" value="${esc(d.sleep_to)}" aria-label="Sleep until"></div></div>
+    <div class="wz-f"><span class="flabel" id="wz-dl">Keep time for dinner</span><div class="wz-row"><button type="button" class="sw" role="switch" aria-checked="${d.dinner}" id="wz-dn" aria-labelledby="wz-dl"><i></i></button>
+    <span class="wz-row" id="wz-drow"${d.dinner?'':' style="display:none"'}><input class="in" type="time" id="wz-da" value="${esc(d.dinner_start)}" aria-label="Dinner from"><span class="micro">TO</span><input class="in" type="time" id="wz-db" value="${esc(d.dinner_end)}" aria-label="Dinner until"></span></div></div>`}
   else if(st==='brain'){const o=m.ollama||{},r=m.recommend,have=(o.models||[]).map(x=>x.name),mac=m.machine.system==='darwin';
-    if(!o.running)h=`<div class="wz-h" id="wzTitle">My brain</div>
+    const lm=m.lm||{},useLm=wz.app==='lmstudio',lmOk=(lm.models||[]).filter(x=>x.tools);
+    if(useLm)h=`<div class="wz-h" id="wzTitle">My brain</div>${!lm.running?`<div class="wz-card warn"><b>LM Studio isn't answering.</b> ${esc(lm.error||'')} Then press CHECK AGAIN.</div>`:
+      lmOk.length?`<p class="wz-p">The AI model runs on this computer with LM Studio. These are the ones you have there that can use tools.</p><div class="wz-f"><label for="wz-lmmodel">Model</label><select class="in" id="wz-lmmodel">${lmOk.map(x=>`<option value="${esc(x.name)}"${x.name===wz.lmPicked?' selected':''}>${esc(x.name)}${x.vision?' (can also see pictures)':''}</option>`).join('')}</select></div>`:
+      `<div class="wz-card warn"><b>LM Studio has no model that can use tools yet.</b> Download one there, like Qwen3.5 9B, then press CHECK AGAIN.</div>`}
+      ${lm.running&&lmOk.length?'':'<button type="button" class="btn" id="wz-recheck">CHECK AGAIN</button>'}`;
+    else if(!o.running)h=`<div class="wz-h" id="wzTitle">My brain</div>
       <div class="wz-card warn"><b>Ollama isn't running.</b> It's the free program that runs my AI model on this computer, so nothing you say leaves it.<br>
       1. Download it from <a class="wz-link" href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> and install it.<br>2. Open it, then press CHECK AGAIN.</div>
       <button type="button" class="btn" id="wz-recheck">CHECK AGAIN</button><p class="wz-msg">You can also skip this and set it up later.</p>`;
@@ -1164,38 +1347,43 @@ function wizPaint(){if(!wz)return;const st=WZ_STEPS[wz.step],m=wz.info,v=wz.v,n=
         <div class="wz-bar"><span id="wz-bar" style="width:${p&&p.model===wz.picked&&p.percent!=null?p.percent:0}%"></span></div>
         <div class="wz-msg ${p&&p.err?'err':''}" id="wz-pullmsg">${p&&p.model===wz.picked?esc(p.text||''):'Not downloaded yet.'}</div>`}</div>
       ${got?'':`<button type="button" class="btn solid" id="wz-pull"${p&&p.busy?' disabled':''}>DOWNLOAD</button>`}`}}
-  else if(st==='extras')h=`<div class="wz-h" id="wzTitle">Extras (optional)</div>
+  if(m&&st==='brain')h+=`<p class="wz-msg"><button type="button" class="linkbtn" id="wz-app">${wz.app==='lmstudio'?'Use Ollama instead':'I use LM Studio instead'}</button></p>`;
+  if(m&&st==='extras')h=`<div class="wz-h" id="wzTitle">Extras (optional)</div>
     <p class="wz-p">Skip these if you don't need them. Keys and tokens are kept in ${m.machine.system==='darwin'?'Keychain':'Credential Manager'}, never in a file.</p>
     <div class="wz-f"><label for="wz-curl">School Canvas address</label><input class="in" id="wz-curl" autocomplete="off" spellcheck="false" value="${esc(v.canvas_url)}" placeholder="yourschool.instructure.com"><small>So I can find upcoming work and class agendas. Read-only.</small></div>
     <div class="wz-f"><label for="wz-ctok">Canvas access token</label><input class="in" id="wz-ctok" type="password" autocomplete="off" spellcheck="false" value="${esc(v.canvas_token)}" placeholder="paste a token"><small>In Canvas: Account &gt; Settings &gt; New Access Token.</small></div>
+    <div class="wz-f"><label for="wz-cal">Google Calendar private link</label><input class="in" id="wz-cal" type="password" autocomplete="off" spellcheck="false" value="${esc(v.calendar_link)}" placeholder="paste the link"><small>So you can copy events into my schedule. On a computer: Google Calendar settings &gt; your calendar &gt; "Secret address in iCal format".</small></div>
     <div class="wz-f"><label for="wz-key">Web search key</label><input class="in" id="wz-key" type="password" autocomplete="off" spellcheck="false" value="${esc(v.tavily_key)}" placeholder="tvly-..."><small>Free at tavily.com. Without it, everything works except searching the web.</small></div>`;
   else if(st==='done'){const sc=v.school_on&&v.school.days.length?`${v.school.days.join(' ')} ${v.school.start}-${v.school.end}`:'none';
     h=`<div class="wz-h" id="wzTitle">All set</div><p class="wz-p">Here's what I'll save. Change any of it later in SETTINGS.</p>
     <dl class="wz-sum"><dt>I call you</dt><dd>${esc(v.user_address||'(nothing)')}</dd><dt>My name</dt><dd>${esc(v.name)}</dd>
     <dt>Voice</dt><dd>${esc(v.voice||'automatic')}</dd><dt>Home town</dt><dd>${esc(v.home_place||'(not set)')}</dd>
-    <dt>School</dt><dd>${esc(sc)}</dd><dt>Model</dt><dd>${esc(wizModelOk()?wz.picked:'(unchanged)')}</dd>
-    <dt>Canvas</dt><dd>${v.canvas_url?esc(v.canvas_url)+(v.canvas_token?' + token':''):'(not set)'}</dd><dt>Web search</dt><dd>${v.tavily_key?'key added':'(no key)'}</dd></dl>
+    <dt>School</dt><dd>${esc(sc)}</dd><dt>Sleep</dt><dd>${esc(v.daily.sleep_from+'-'+v.daily.sleep_to)}</dd><dt>Dinner</dt><dd>${v.daily.dinner?esc(v.daily.dinner_start+'-'+v.daily.dinner_end):'(no fixed time)'}</dd><dt>Model</dt><dd>${esc(wizModelOk()?(wz.app==='lmstudio'?wz.lmPicked+' in LM Studio':wz.picked):'(unchanged)')}</dd>
+    <dt>Canvas</dt><dd>${v.canvas_url?esc(v.canvas_url)+(v.canvas_token?' + token':''):'(not set)'}</dd><dt>Calendar</dt><dd>${v.calendar_link?'link added':'(not set)'}</dd><dt>Web search</dt><dd>${v.tavily_key?'key added':'(no key)'}</dd></dl>
     <div class="wz-msg ${wz.error?'err':''}" id="wz-err">${esc(wz.error||'')}</div>`}
   $('#wzBody').innerHTML=h;
   if(st==='school'&&$('#wz-days'))dayBtns($('#wz-days'),v.school_on?v.school.days:[]);
   const f=$('#wzBody input,#wzBody select');if(f)setTimeout(()=>f.focus(),30);
 }
-function wizModelOk(){const o=wz.info&&wz.info.ollama;return !!(o&&o.running&&(o.models||[]).some(x=>x.name===wz.picked))}
-function wizFinish(){wizKeep();const v=wz.v,old=wz.info.values||{},ch={setup_done:true,school:v.school_on?v.school:{days:[],start:'',end:''}};
+function wizModelOk(){if(wz.app==='lmstudio')return ((wz.info&&wz.info.lm&&wz.info.lm.models)||[]).some(x=>x.tools&&x.name===wz.lmPicked);const o=wz.info&&wz.info.ollama;return !!(o&&o.running&&(o.models||[]).some(x=>x.name===wz.picked))}
+function wizFinish(){wizKeep();const v=wz.v,old=wz.info.values||{},ch={setup_done:true,daily:v.daily,school:v.school_on?v.school:{days:[],start:'',end:''}};
   for(const k of ['user_address','voice','home_place'])if((v[k]||'')!==(old[k]||''))ch[k]=v[k];
   if((v.name||'Iris')!==(old.name||'Iris'))ch.name=v.name||'Iris';
-  if(wizModelOk()&&wz.picked!==wz.info.model_in_use)ch.model=wz.picked;if(v.canvas_url)ch.canvas_url=v.canvas_url;if(v.canvas_token)ch.canvas_token=v.canvas_token;if(v.tavily_key)ch.tavily_key=v.tavily_key;
+  if(wizModelOk()){if(wz.app==='lmstudio'){ch.model_app='lmstudio';ch.lm_model=wz.lmPicked}else{if(old.model_app==='lmstudio')ch.model_app='ollama';if(wz.picked!==wz.info.model_in_use)ch.model=wz.picked}}
+  if(v.canvas_url)ch.canvas_url=v.canvas_url;if(v.canvas_token)ch.canvas_token=v.canvas_token;if(v.tavily_key)ch.tavily_key=v.tavily_key;if(v.calendar_link)ch.calendar_link=v.calendar_link;
   wz.saving=true;$('#wzNext').disabled=true;$('#wz-err').className='wz-msg';$('#wz-err').textContent='Saving...';setCard='wizard';send({type:'save_settings',changes:ch})}
 function wizSaved(m){if(!wz||!wz.saving)return false;wz.saving=false;$('#wzNext').disabled=false;
   if(!m.ok){wz.error=m.error;wizPaint();return true}
-  const renamed=(m.changed||[]).includes('name')&&wz.info&&wz.v.name!==(wz.info.values||{}).name;wizClose();
+  const renamed=(m.changed||[]).includes('name')&&wz.info&&wz.v.name!==(wz.info.values||{}).name;wizClose();if((m.changed||[]).includes('calendar_link')&&!renamed)send({type:'calendar_check'});
   toast(m.notes&&m.notes.length?m.notes.join(' '):'Setup saved. Talk to me any time.');if(renamed)setTimeout(()=>location.reload(),2500);return true}
 $('#wzNext').onclick=()=>{if(!wz||!wz.info)return;wizKeep();if(WZ_STEPS[wz.step]==='done'){wizFinish();return}wz.step++;wz.error='';wizPaint()};
 $('#wzBack').onclick=()=>{if(!wz)return;wizKeep();wz.step=Math.max(0,wz.step-1);wizPaint()};
 $('#wzSkip').onclick=()=>{wizClose();setCard='wizard-skip';send({type:'save_settings',changes:{setup_done:true}});toast('Setup skipped. Everything is in SETTINGS when you want it.')};
 $('#wzBody').addEventListener('click',e=>{if(!wz)return;const d=e.target.closest('#wz-days .day');
   if(d){d.setAttribute('aria-pressed',d.getAttribute('aria-pressed')==='true'?'false':'true');return}
+  if(e.target.closest('#wz-dn')){const on=!swOn($('#wz-dn'));swSet($('#wz-dn'),on);$('#wz-drow').style.display=on?'':'none';return}
   if(e.target.closest('#wz-hear')){send({type:'preview_voice',voice:$('#wz-voice').value});return}
+  if(e.target.closest('#wz-app')){wizKeep();wz.app=wz.app==='lmstudio'?'ollama':'lmstudio';wizPaint();return}
   if(e.target.closest('#wz-recheck')){wz.info=null;wizPaint();send({type:'setup_info'});return}
   if(e.target.closest('#wz-pull')){wizKeep();wz.pull={model:wz.picked,percent:0,text:'Starting the download...',busy:true};wizPaint();send({type:'pull_model',model:wz.picked})}});
 $('#wzBody').addEventListener('change',e=>{if(e.target.id==='wz-model'){wizKeep();wizPaint()}});

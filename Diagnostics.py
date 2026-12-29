@@ -38,23 +38,26 @@ def _short(path) -> str:
 # --- the checks ------------------------------------------------------------------------------
 def check_ollama() -> dict:
     try:
-        import ollama
-        ollama.list()
+        import Llm
+        Llm.check_running()
     except Exception as exc:
+        if Llm.lm_studio():
+            return _result("ollama", "LM Studio", "fail", _one_line(exc),
+                           "Start its server (LM Studio > Developer tab), then run diagnostics again.")
         return _result("ollama", "Ollama", "fail", f"Not reachable ({_one_line(exc)}).",
                        "Open the Ollama app (or run: ollama serve), then run diagnostics again.")
-    return _result("ollama", "Ollama", "ok", "Running.")
+    return _result("ollama", Llm.app_name(), "ok", "Running.")
 
 
 def check_model() -> dict:
     model = Config.MODEL
     try:
-        import ollama
-        info = ollama.show(model)
+        import Llm
+        caps = Llm.capabilities(model)
     except Exception:
-        return _result("model", "Model", "fail", f"{model} is not installed.",
+        return _result("model", "Model", "fail", f"{model or 'The model'} is not installed.",
+                       "Download it in LM Studio, or pick a model you have in SETTINGS > Model" if Llm.lm_studio() else
                        f"Run: ollama pull {model}   (or pick a model you have in SETTINGS > Model)")
-    caps = list(getattr(info, "capabilities", None) or [])
     if caps and "tools" not in caps:
         return _result("model", "Model", "fail", f"{model} is installed but does not support tools.",
                        "Pick another model in SETTINGS > Model (only models that can use tools are offered).")
@@ -72,10 +75,11 @@ def check_reply() -> dict:
         text = (response.message.content or "").strip()
     except Exception as exc:
         return _result("reply", "Model answers", "fail", f"No answer ({_one_line(exc)}).",
-                       "Check the Ollama and Model lines above. If they are green, restart Ollama.")
+                       f"Check the {Llm.app_name()} and Model lines above. If they are green, restart {Llm.app_name()}.")
     if not text:
         return _result("reply", "Model answers", "warn", f"Answered in {seconds:.1f} s, but the answer was empty.",
-                       "Try again. If it stays empty, pull the model again: ollama pull " + Config.MODEL)
+                       "Try again. If it stays empty, " + ("pick another model in SETTINGS > Model." if Llm.lm_studio() else
+                       "pull the model again: ollama pull " + Config.MODEL))
     if seconds > SLOW_REPLY_SECONDS:
         return _result("reply", "Model answers", "warn", f"Answered in {seconds:.1f} s. That is slow.",
                        "The first answer after starting is slower (the model is loading). If it stays slow, "
@@ -92,6 +96,7 @@ def check_embeddings() -> dict:
     if ready:
         return _result("embed", "Memory search", "ok", f"{model} is installed: memories are matched by meaning.")
     return _result("embed", "Memory search", "warn", f"{model} is not installed: memories are matched by keywords only.",
+                   f"Search for {model} in LM Studio and download it." if Config.MODEL_APP == "lmstudio" else
                    f"Run: ollama pull {model}")
 
 

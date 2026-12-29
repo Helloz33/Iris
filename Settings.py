@@ -7,9 +7,9 @@ keeps following Config.py (and .env: IRIS_MODEL and TAVILY_API_KEY still work).
                          so Wake.py sees a change made in the app without a restart
     save(changes)        check and store changes -> (ok, message, notes)
     quiet_now(now=None)  (is quiet mode on right now?, why, until when)
-    view()               what the SETTINGS tab shows (the web search key and Canvas token are never sent back)
+    view()               what the SETTINGS tab shows (the web search key, Canvas token and calendar link are never sent back)
 
-Keys (the web search key, the Canvas token) are kept in Keychain / Credential Manager (Secrets.py), not in the
+Keys (the web search key, the Canvas token, the calendar link) are kept in Keychain / Credential Manager (Secrets.py), not in the
 file. Keys still in an older settings.json are moved there the first time it is read.
 """
 from __future__ import annotations
@@ -36,6 +36,8 @@ DEFAULTS = {
     "auto_listen": Config.AUTO_LISTEN_ON_START,
     "voice": "",                       # "" = the first installed voice from Config.VOICES_MAC / VOICES_WINDOWS
     "model": "",                       # "" = IRIS_MODEL from .env, else Config's default
+    "model_app": "ollama",             # the program that runs the model: "ollama" or "lmstudio" (LmStudio.py)
+    "lm_model": "",                    # the model picked in LM Studio ("model" is the one in Ollama)
     "tavily_key": "",                  # "" = TAVILY_API_KEY from .env
     "quiet_on": False,                 # the QUIET switch
     "quiet_hours": [],                 # [{"days": ["MO", ...], "start": "08:00", "end": "15:00"}, ...]
@@ -45,12 +47,13 @@ DEFAULTS = {
     "whisper_model": "base.en",        # tiny.en / base.en / small.en (bigger = more accurate, more memory)
     "canvas_url": "",                  # the school's Canvas site, https://<school>.instructure.com (Tools/canvas.py)
     "canvas_token": "",                # a Canvas personal access token: read-only use, never sent back to the UI
+    "calendar_link": "",               # a private calendar link (Google's "secret address"): works like a password
     "update_check": True,              # look for a newer Iris on GitHub at start and once a day (Updates.py)
     "setup_done": False,               # the first-start setup (Setup.py, the wizard in the UI) was finished or skipped
 }
-# Not stored in settings.json but saved through the same SAVE buttons: school times live in the schedule.
-EXTRA = ("school",)
-SECRETS = ("tavily_key", "canvas_token")
+# Not stored in settings.json but saved through the same SAVE buttons: these times live in the schedule.
+EXTRA = ("school", "daily")
+SECRETS = ("tavily_key", "canvas_token", "calendar_link")
 IDLE_CHOICES = [1, 5, 15, 30, 60, -1]
 _ENV_MODEL = Config.MODEL
 _ENV_TAVILY = os.getenv("TAVILY_API_KEY", "")
@@ -86,7 +89,8 @@ def _apply(values: dict) -> None:
     Config.USER_ADDRESS = values["user_address"]
     Config.HOME_PLACE = values["home_place"]
     Config.AUTO_LISTEN_ON_START = values["auto_listen"]
-    Config.MODEL = values["model"] or _ENV_MODEL
+    Config.MODEL_APP = values["model_app"]
+    Config.MODEL = values["lm_model"] if values["model_app"] == "lmstudio" else values["model"] or _ENV_MODEL
     Config.MODEL_IDLE_MINUTES = values["model_idle_minutes"]
     if Config.VOICE != values["voice"]:
         Config.VOICE = values["voice"]
@@ -181,6 +185,12 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
                 return {}, error, []
             clean[key] = {"days": days, "start": start, "end": end}
             continue
+        if key == "daily":
+            from Schedule.daily import check_daily
+            clean[key], error = check_daily(value)
+            if error:
+                return {}, error, []
+            continue
         if key not in DEFAULTS:
             return {}, f"There is no setting called {key}.", []
         if key == "name":
@@ -226,6 +236,11 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
                     return {}, f"{value} cannot use tools, so {Config.NAME} could not do anything with it. Pick another model.", []
             if value and value != current()["model"]:
                 notes.append("The first answer with the new model is slower while it loads.")
+        elif key == "model_app":
+            if value not in ("ollama", "lmstudio"):
+                return {}, "The model runs in Ollama or in LM Studio.", []
+        elif key == "lm_model":
+            value = str(value).strip()
         elif key == "tavily_key":
             value = str(value).strip()
             if value and (len(value) < 10 or len(value) > 200 or re.search(r"\s", value)):
@@ -252,6 +267,13 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
             value = str(value).strip()
             if value and (len(value) < 20 or len(value) > 200 or re.search(r"\s", value)):
                 return {}, "That doesn't look like a Canvas token (a long code with no spaces, from Account > Settings).", []
+        elif key == "calendar_link":
+            from Tools import calendar_link
+            value = str(value).strip()
+            if value:
+                value, error = calendar_link.check_link(value)
+                if error:
+                    return {}, error, []
         elif key == "model_idle_minutes":
             if isinstance(value, bool) or value not in IDLE_CHOICES:
                 return {}, "Pick one of the choices for freeing the model's memory.", []
@@ -260,7 +282,36 @@ def check(changes: dict) -> tuple[dict, str, list[str]]:
             if error:
                 return {}, error, []
         clean[key] = value
+    if {"model_app", "lm_model"} & clean.keys():
+        error = _check_lm_studio(clean, notes)
+        if error:
+            return {}, error, []
     return clean, "", notes
+
+
+def _check_lm_studio(clean: dict, notes: list[str]) -> str:
+    """Switching to LM Studio, or to another model in it: it must be running and have a usable model. -> error or ""."""
+    now = current()
+    app, model = clean.get("model_app", now["model_app"]), clean.get("lm_model", now["lm_model"])
+    if app != "lmstudio" or (now["model_app"], now["lm_model"]) == (app, model) and model:
+        return ""                                   # nothing about LM Studio changes: it may be closed
+    import LmStudio
+    try:
+        models = LmStudio.installed()
+    except LmStudio.LmStudioError as exc:
+        return str(exc)
+    usable = [m["name"] for m in models if m["tools"]]
+    if not model or "lm_model" not in clean and model not in usable:
+        if not usable:
+            return (f"LM Studio has no model that can use tools, so {Config.NAME} could not do anything with it. "
+                    "Download one there, like Qwen3.5 9B.")
+        model = clean["lm_model"] = usable[0]
+    if model not in [m["name"] for m in models]:
+        return f"The model {model} isn't in LM Studio."
+    if model not in usable:
+        return f"{model} cannot use tools, so {Config.NAME} could not do anything with it. Pick another model."
+    notes.append(f"Using {model} in LM Studio. The first answer is slower while it loads.")
+    return ""
 
 
 def save(changes: dict) -> tuple[bool, str, list[str]]:
@@ -275,8 +326,15 @@ def save(changes: dict) -> tuple[bool, str, list[str]]:
         ok, message = set_school(school["days"], school["start"], school["end"])
         if not ok:
             return False, message, []
+    daily = clean.pop("daily", None)
+    if daily is not None:
+        from Schedule.daily import set_daily
+        ok, message, more = set_daily(daily)
+        if not ok:
+            return False, message, []
+        notes += more
     if not clean:
-        return True, "", []
+        return True, "", notes
     with _lock:
         stored = _read()
         for key, value in clean.items():
@@ -381,6 +439,37 @@ def _school() -> dict | None:
         return None
 
 
+def _calendar(link: str) -> dict:
+    """What the card shows: never the link itself, only which site it is on."""
+    try:
+        from Tools import calendar_link
+        return {"saved": bool(link), "site": calendar_link.site(link), **calendar_link.status()}
+    except Exception:
+        return {"saved": bool(link), "site": ""}
+
+
+def _daily() -> dict | None:
+    try:
+        from Schedule.daily import daily_times
+        return daily_times()
+    except Exception:
+        return None
+
+
+def free_other_model(app: str, model: str) -> None:
+    """After switching programs: the old one gives its memory back, so two models aren't loaded at once."""
+    import LmStudio
+    try:
+        if app == "lmstudio":
+            LmStudio.free(model)
+        else:
+            import ollama
+            if any(m.model == model for m in ollama.ps().models):
+                ollama.generate(model=model, prompt="", keep_alive=0)
+    except Exception:
+        pass
+
+
 def needs_setup() -> bool:
     """Show the first-start setup? Only on a fresh start: never once it was finished or skipped, and never for
     someone who already used Iris (their settings.json exists from before the setup existed)."""
@@ -400,6 +489,7 @@ def view(with_options: bool = True) -> dict:
     values = current()
     key = values.pop("tavily_key")
     canvas_token = values.pop("canvas_token")
+    calendar = values.pop("calendar_link")
     quiet, why, until = quiet_now()
     out = {
         "type": "settings",
@@ -408,8 +498,10 @@ def view(with_options: bool = True) -> dict:
         "key": {"saved": bool(key), "from_env": bool(not key and _ENV_TAVILY),
                 "ends": key[-4:] if key else (_ENV_TAVILY[-4:] if _ENV_TAVILY else "")},
         "canvas": {"token_saved": bool(canvas_token), "ends": canvas_token[-4:] if canvas_token else ""},
+        "calendar": _calendar(calendar),
         "hearing_models": _hearing_models(),
         "school": _school(),
+        "daily": _daily(),
         "needs_setup": needs_setup(),
         "model_in_use": Config.MODEL,
         "idle_choices": IDLE_CHOICES,
@@ -424,4 +516,6 @@ def view(with_options: bool = True) -> dict:
     if with_options:
         out["voices"] = installed_voices()
         out["models"] = installed_models()
+        import LmStudio
+        out["lm"] = LmStudio.status()
     return out

@@ -29,8 +29,8 @@ def _transient(exc: Exception) -> bool:
                               "the search service returned"))
 
 
-def web_search(query: str):
-    """Search the web using Tavily."""
+def web_search(query: str, skip_sites: tuple[str, ...] = (), only_sites: tuple[str, ...] = ()):
+    """Search the web using Tavily, leaving out skip_sites, or looking only at only_sites."""
 
     api_key = os.getenv("TAVILY_API_KEY")
 
@@ -52,6 +52,8 @@ def web_search(query: str):
                 query=query,
                 search_depth="basic",
                 max_results=5,
+                **({"exclude_domains": list(skip_sites)} if skip_sites else {}),
+                **({"include_domains": list(only_sites)} if only_sites else {}),
             )
             break
         except Exception as exc:
